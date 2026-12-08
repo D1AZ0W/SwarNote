@@ -210,6 +210,9 @@ function defaultMockRoutes(
     if (key === 'GET /api/patients/pat-ram/summary/') {
       return Promise.resolve(jsonResponse(RAM_SUMMARY))
     }
+    if (key === 'GET /api/demo/samples/') {
+      return Promise.resolve(jsonResponse([]))
+    }
     if (key === 'GET /api/visits/visit-draft-2/export/?format=json') {
       return Promise.resolve(
         jsonResponse(
@@ -366,7 +369,7 @@ describe('SwarNote patient shell and timeline', () => {
     expect(draftWorkspace.getAttribute('data-patient-id')).toBe('pat-sita')
     expect(draftWorkspace.getAttribute('data-visit-id')).toBe('visit-draft-2')
 
-    await user.click(within(draftWorkspace).getByRole('button', { name: 'Close' }))
+    await user.click(within(draftWorkspace).getByRole('button', { name: 'Close workspace' }))
 
     // Record consultation mounts ConsultationWorkspace without visit prop.
     await user.click(screen.getByRole('button', { name: 'Record consultation' }))
