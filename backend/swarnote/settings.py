@@ -77,6 +77,10 @@ CORS_ALLOWED_ORIGINS = [
 CORS_ALLOW_HEADERS = (*default_headers, "x-swarnote-role")
 
 REST_FRAMEWORK = {
+    "EXCEPTION_HANDLER": "core.exceptions.api_exception_handler",
+    "DEFAULT_PERMISSION_CLASSES": [
+        "core.roles.ValidRole",
+    ],
     "DEFAULT_AUTHENTICATION_CLASSES": [],
     "UNAUTHENTICATED_USER": None,
     "DEFAULT_RENDERER_CLASSES": [
