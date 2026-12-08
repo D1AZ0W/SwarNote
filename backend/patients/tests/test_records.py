@@ -4,6 +4,7 @@ import uuid
 from unittest.mock import MagicMock
 
 import pytest
+from django.core.management import call_command
 from rest_framework.test import APIClient
 
 from consultations.samples import load_fixture
@@ -397,6 +398,39 @@ def test_visit_get_and_sign_when_clinician_verified():
     )
     assert sign_resp.status_code == 200
     assert sign_resp.json()["status"] == "signed"
+
+
+@pytest.mark.django_db
+def test_seed_demo_idempotent():
+    non_demo = Patient.objects.create(full_name="Non Demo Patient", age=40, sex="male")
+
+    call_command("seed_demo")
+    assert Patient.objects.filter(is_demo=True).count() == 3
+    first_visit_count = Visit.objects.filter(patient__is_demo=True).count()
+    assert first_visit_count == 7
+    assert Visit.objects.filter(patient__is_demo=True, status="signed").count() == 4
+    assert Visit.objects.filter(patient__is_demo=True, status="draft").count() == 3
+
+    sita = Patient.objects.get(full_name="Sita Gurung", is_demo=True)
+    assert (sita.age, sita.sex) == (34, "female")
+    ram = Patient.objects.get(full_name="Ram Bahadur Thapa", is_demo=True)
+    assert (ram.age, ram.sex) == (58, "male")
+    kamala = Patient.objects.get(full_name="Kamala Adhikari", is_demo=True)
+    assert (kamala.age, kamala.sex) == (46, "female")
+
+    # Running again without --reset is idempotent.
+    call_command("seed_demo")
+    assert Patient.objects.filter(is_demo=True).count() == 3
+    assert Visit.objects.filter(patient__is_demo=True).count() == first_visit_count
+
+    # --reset recreates demo records without touching non-demo patients.
+    sita_id_before = sita.id
+    call_command("seed_demo", reset=True)
+    assert Patient.objects.filter(pk=non_demo.id).exists()
+    assert Patient.objects.filter(is_demo=True).count() == 3
+    assert Visit.objects.filter(patient__is_demo=True).count() == first_visit_count
+    sita_after = Patient.objects.get(full_name="Sita Gurung", is_demo=True)
+    assert sita_after.id != sita_id_before
 
 
 @pytest.mark.django_db
