@@ -1,4 +1,10 @@
 import { ApiError } from '@/lib/api'
+import type { EvidenceSpan } from '@/types/api'
+
+export function spansEqual(a: EvidenceSpan | null, b: EvidenceSpan | null): boolean {
+  if (!a || !b) return false
+  return a.start_char === b.start_char && a.end_char === b.end_char && a.quote === b.quote
+}
 
 export function formatClock(totalSeconds: number): string {
   const safeSeconds = Math.max(0, Math.floor(totalSeconds))
