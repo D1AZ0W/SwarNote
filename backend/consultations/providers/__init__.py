@@ -1,5 +1,6 @@
 from consultations.providers.base import (
     ProviderError,
+    ProviderMalformedOutputError,
     ProviderTimeoutError,
     TranscriptionExtractionProvider,
 )
@@ -43,6 +44,7 @@ def get_provider(sample_id: str | None = None) -> TranscriptionExtractionProvide
 __all__ = [
     "MockConsultationProvider",
     "ProviderError",
+    "ProviderMalformedOutputError",
     "ProviderTimeoutError",
     "TranscriptionExtractionProvider",
     "get_provider",

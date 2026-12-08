@@ -8,11 +8,11 @@ from rest_framework.settings import api_settings
 from rest_framework.throttling import ScopedRateThrottle, SimpleRateThrottle
 from rest_framework.views import APIView
 
-from consultations.providers import get_provider
+from consultations.providers import ProviderError, get_provider
 from consultations.samples import SAMPLES, sample_audio_path
 from consultations.services import process_consultation, process_sample
 from consultations.upload import MAX_AUDIO_BYTES, validate_upload
-from core.exceptions import AudioTooLarge, MissingAudioInput
+from core.exceptions import AIExtractionFailed, AudioTooLarge, MissingAudioInput
 
 # Allow multipart boundary/header overhead when checking raw Content-Length before parsing files.
 _MULTIPART_OVERHEAD_BYTES = 64 * 1024
@@ -66,11 +66,14 @@ class ProcessConsultationView(APIView):
         if "audio" in request.FILES:
             uploaded_file = request.FILES["audio"]
             audio_bytes, mime_type = validate_upload(uploaded_file, content_length=None)
-            provider = get_provider()
+            try:
+                provider = get_provider()
+            except ProviderError as exc:
+                raise AIExtractionFailed(str(exc)) from exc
             result = process_consultation(audio_bytes, mime_type, provider)
             return Response(result.model_dump(mode="json"), status=status.HTTP_200_OK)
 
-        sample_id = request.data.get("sample_id")
+        sample_id = request.data.get("sample_id") if isinstance(request.data, dict) else None
         if not isinstance(sample_id, str) or not sample_id.strip():
             raise MissingAudioInput()
 

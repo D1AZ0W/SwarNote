@@ -36,27 +36,27 @@ class WhisperLLMProvider:
 
     def _transcribe(self, audio_bytes: bytes) -> tuple[str, list[str], list[dict[str, Any]]]:
         transcriber = self._get_transcriber()
+        segments: list[dict[str, Any]] = []
         try:
             raw_segments, info = transcriber.transcribe(
                 io.BytesIO(audio_bytes),
                 initial_prompt=WHISPER_INITIAL_PROMPT,
             )
+            # faster-whisper decodes lazily during iteration; keep the loop inside try/except.
+            for seg in raw_segments:
+                text = (getattr(seg, "text", "") or "").strip()
+                if not text:
+                    continue
+                segments.append(
+                    {
+                        "start_sec": max(0.0, float(getattr(seg, "start", 0.0))),
+                        "end_sec": max(0.0, float(getattr(seg, "end", 0.0))),
+                        "speaker": "clinician",
+                        "text": text,
+                    }
+                )
         except Exception as exc:
             raise ProviderError(f"Whisper transcription failed: {exc}") from exc
-
-        segments: list[dict[str, Any]] = []
-        for seg in raw_segments:
-            text = (getattr(seg, "text", "") or "").strip()
-            if not text:
-                continue
-            segments.append(
-                {
-                    "start_sec": max(0.0, float(getattr(seg, "start", 0.0))),
-                    "end_sec": max(0.0, float(getattr(seg, "end", 0.0))),
-                    "speaker": "clinician",
-                    "text": text,
-                }
-            )
 
         raw_text = " ".join(segment["text"] for segment in segments).strip()
         if not raw_text:

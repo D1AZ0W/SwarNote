@@ -2,10 +2,12 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from django.conf import settings
 from pydantic import ValidationError
 
 from consultations.providers import (
     ProviderError,
+    ProviderMalformedOutputError,
     ProviderTimeoutError,
     TranscriptionExtractionProvider,
     get_provider,
@@ -20,6 +22,8 @@ from core.exceptions import AIExtractionFailed, AIProviderTimeout, MissingAudioI
 def _call_provider[T](fn: Callable[..., T], *args: Any, **kwargs: Any) -> T:
     try:
         return fn(*args, **kwargs)
+    except ProviderMalformedOutputError:
+        raise
     except ProviderTimeoutError as exc:
         raise AIProviderTimeout(str(exc)) from exc
     except ProviderError as exc:
@@ -55,22 +59,22 @@ def process_consultation(
     provider: TranscriptionExtractionProvider,
 ) -> ConsultationExtraction:
     start = time.monotonic()
-    raw_payload = _call_provider(provider.process_audio, audio_bytes, mime_type)
     schema_retries = 0
 
     try:
+        raw_payload = _call_provider(provider.process_audio, audio_bytes, mime_type)
         extraction = AIExtraction.model_validate(raw_payload)
-    except ValidationError as exc:
+    except (ValidationError, ProviderMalformedOutputError) as exc:
         schema_retries = 1
-        retry_payload = _call_provider(
-            provider.process_audio,
-            audio_bytes,
-            mime_type,
-            repair_errors=str(exc),
-        )
         try:
+            retry_payload = _call_provider(
+                provider.process_audio,
+                audio_bytes,
+                mime_type,
+                repair_errors=str(exc),
+            )
             extraction = AIExtraction.model_validate(retry_payload)
-        except ValidationError as retry_exc:
+        except (ValidationError, ProviderMalformedOutputError) as retry_exc:
             raise AIExtractionFailed(
                 "AI provider returned invalid extraction data after retry."
             ) from retry_exc
@@ -84,19 +88,7 @@ def process_consultation(
     )
 
 
-def process_sample(sample_id: str) -> ConsultationExtraction:
-    if sample_id not in SAMPLES:
-        raise MissingAudioInput(f"Unknown sample_id '{sample_id}'.")
-
-    audio_path = sample_audio_path(sample_id)
-    provider = get_provider(sample_id=sample_id)
-
-    if audio_path is not None and provider.name != "mock":
-        return process_consultation(audio_path.read_bytes(), "audio/webm", provider)
-
-    if provider.name == "mock":
-        return process_consultation(b"", "audio/webm", provider)
-
+def _process_fixture(sample_id: str) -> ConsultationExtraction:
     start = time.monotonic()
     try:
         extraction = AIExtraction.model_validate(load_fixture(sample_id))
@@ -112,9 +104,32 @@ def process_sample(sample_id: str) -> ConsultationExtraction:
     )
 
 
+def process_sample(sample_id: str) -> ConsultationExtraction:
+    if sample_id not in SAMPLES:
+        raise MissingAudioInput(f"Unknown sample_id '{sample_id}'.")
+
+    audio_path = sample_audio_path(sample_id)
+    configured_provider = getattr(settings, "SWARNOTE_AI_PROVIDER", "mock").strip().lower()
+    if audio_path is None and configured_provider != "mock":
+        return _process_fixture(sample_id)
+
+    provider = _call_provider(get_provider, sample_id=sample_id)
+
+    if audio_path is not None and provider.name != "mock":
+        return process_consultation(audio_path.read_bytes(), "audio/webm", provider)
+
+    if provider.name == "mock":
+        return process_consultation(b"", "audio/webm", provider)
+
+    return _process_fixture(sample_id)
+
+
 def summarize_patient_history(visits: list[dict[str, Any]]) -> list[str]:
     if not visits:
         return []
-    provider = get_provider()
-    bullets = _call_provider(provider.summarize_history, visits)
+    provider = _call_provider(get_provider)
+    try:
+        bullets = _call_provider(provider.summarize_history, visits)
+    except ProviderMalformedOutputError as exc:
+        raise AIExtractionFailed(str(exc)) from exc
     return [str(bullet).strip() for bullet in bullets if str(bullet).strip()][:3]

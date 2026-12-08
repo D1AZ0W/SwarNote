@@ -1,9 +1,12 @@
+import json
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APIClient
 
+from consultations.providers.gemini import GeminiConsultationProvider
 from consultations.providers.mock import MockConsultationProvider
 from consultations.samples import SAMPLES, load_fixture
 from consultations.services import process_sample, summarize_patient_history
@@ -288,3 +291,62 @@ def test_upload_accepts_other_allowed_magic_headers(filename, mime_type, payload
     uploaded = SimpleUploadedFile(filename, payload, content_type=mime_type)
     response = APIClient().post("/api/consultations/process/", {"audio": uploaded})
     assert response.status_code == 200
+
+
+def test_malformed_json_triggers_single_retry_and_recovers():
+    good_payload = load_fixture("gastritis-followup")
+
+    class _FakeInteractions:
+        def __init__(self):
+            self.calls = []
+            self._outputs = ["{not valid json", json.dumps(good_payload)]
+
+        def create(self, **kwargs):
+            self.calls.append(kwargs)
+            return SimpleNamespace(output_text=self._outputs.pop(0))
+
+    fake_client = SimpleNamespace(interactions=_FakeInteractions())
+    provider = GeminiConsultationProvider(api_key="test", client=fake_client)
+    audio = SimpleUploadedFile("clip.webm", WEBM_BYTES, content_type="audio/webm")
+
+    with patch("consultations.views.get_provider", return_value=provider):
+        response = APIClient().post("/api/consultations/process/", {"audio": audio})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["meta"]["schema_retries"] == 1
+    assert len(fake_client.interactions.calls) == 2
+    assert "non-JSON" in fake_client.interactions.calls[1]["input"][0]["text"]
+
+
+def test_process_non_object_json_returns_400_missing_input():
+    response = APIClient().post(
+        "/api/consultations/process/",
+        ["not-an-object"],
+        format="json",
+    )
+    assert response.status_code == 400
+    assert response.json()["code"] == "MISSING_AUDIO_INPUT"
+
+
+def test_process_sample_unrecorded_gemini_without_key_uses_fixture(settings):
+    settings.SWARNOTE_AI_PROVIDER = "gemini"
+    settings.GEMINI_API_KEY = ""
+
+    response = APIClient().post(
+        "/api/consultations/process/",
+        {"sample_id": "acute-febrile"},
+        format="json",
+    )
+    assert response.status_code == 200
+    assert response.json()["meta"]["provider"] == "fixture"
+
+
+def test_process_upload_misconfigured_provider_returns_502(settings):
+    settings.SWARNOTE_AI_PROVIDER = "gemini"
+    settings.GEMINI_API_KEY = ""
+
+    audio = SimpleUploadedFile("clip.webm", WEBM_BYTES, content_type="audio/webm")
+    response = APIClient().post("/api/consultations/process/", {"audio": audio})
+    assert response.status_code == 502
+    assert response.json()["code"] == "AI_EXTRACTION_FAILED"

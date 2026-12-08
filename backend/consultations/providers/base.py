@@ -5,6 +5,10 @@ class ProviderError(Exception):
     pass
 
 
+class ProviderMalformedOutputError(ProviderError):
+    pass
+
+
 class ProviderTimeoutError(ProviderError):
     pass
 

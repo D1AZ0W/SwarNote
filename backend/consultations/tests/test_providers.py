@@ -6,7 +6,12 @@ from unittest.mock import patch
 import pytest
 from google.genai import errors as genai_errors
 
-from consultations.providers import ProviderError, ProviderTimeoutError, get_provider
+from consultations.providers import (
+    ProviderError,
+    ProviderMalformedOutputError,
+    ProviderTimeoutError,
+    get_provider,
+)
 from consultations.providers.gemini import DEFAULT_GEMINI_MODEL, GeminiConsultationProvider
 from consultations.providers.whisper_llm import WhisperLLMProvider
 from consultations.samples import load_fixture
@@ -55,7 +60,7 @@ def test_gemini_maps_sdk_error_and_bad_json():
         api_key="test",
         client=_FakeClient(responses=["{not json"]),
     )
-    with pytest.raises(ProviderError):
+    with pytest.raises(ProviderMalformedOutputError):
         bad_json_provider.process_audio(b"audio", "audio/webm")
 
 
@@ -143,6 +148,26 @@ def test_whisper_uses_whisper_transcript():
     assert result["transcript"]["detected_languages"] == ["ne"]
     assert len(result["transcript"]["segments"]) == 2
     assert "bad field" in client.interactions.calls[0]["input"]
+
+
+def test_whisper_generator_error_maps_to_provider_error():
+    extractor = GeminiConsultationProvider(api_key="test", client=_FakeClient())
+
+    class _ExplodingGeneratorTranscriber:
+        def transcribe(self, audio_file, initial_prompt=None):
+            def _gen():
+                yield SimpleNamespace(start=0.0, end=1.0, text="Patient lai fever cha.")
+                raise RuntimeError("corrupt opus packet")
+
+            return _gen(), SimpleNamespace(language="ne")
+
+    provider = WhisperLLMProvider(
+        extractor=extractor,
+        transcriber=_ExplodingGeneratorTranscriber(),
+    )
+
+    with pytest.raises(ProviderError, match="corrupt opus packet"):
+        provider.process_audio(b"raw-audio-bytes", "audio/webm")
 
 
 def test_factory_builds_gemini_and_whisper_providers(settings):

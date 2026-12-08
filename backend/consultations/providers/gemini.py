@@ -7,7 +7,11 @@ from google.genai import errors as genai_errors
 from google.genai import types as genai_types
 from pydantic import BaseModel, Field
 
-from consultations.providers.base import ProviderError, ProviderTimeoutError
+from consultations.providers.base import (
+    ProviderError,
+    ProviderMalformedOutputError,
+    ProviderTimeoutError,
+)
 from consultations.providers.prompts import (
     SUMMARY_PROMPT,
     build_extraction_prompt,
@@ -106,15 +110,15 @@ class GeminiConsultationProvider:
 
         raw_output = getattr(interaction, "output_text", None)
         if not raw_output or not isinstance(raw_output, str):
-            raise ProviderError("Gemini returned an empty response.")
+            raise ProviderMalformedOutputError("Gemini returned an empty response.")
 
         try:
             parsed = json.loads(raw_output)
         except json.JSONDecodeError as exc:
-            raise ProviderError("Gemini returned non-JSON output.") from exc
+            raise ProviderMalformedOutputError("Gemini returned non-JSON output.") from exc
 
         if not isinstance(parsed, dict):
-            raise ProviderError("Gemini JSON output must be an object.")
+            raise ProviderMalformedOutputError("Gemini JSON output must be an object.")
         return parsed
 
     def process_audio(
