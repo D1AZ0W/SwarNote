@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+*.sqlite3
+db.sqlite3
+application_plan.md
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+playwright-report/
+test-results/
+*-workspace/
+.taste-skill/
