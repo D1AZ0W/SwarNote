@@ -1,9 +1,9 @@
 import { Label } from '@/components/ui/label'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { NewPatientDialog } from '@/features/patients/NewPatientDialog'
+import { formatSexLabel, formatVisitCount } from '@/features/patients/format'
 import { cn } from '@/lib/utils'
-import type { Patient, PatientSex } from '@/types/api'
+import type { Patient } from '@/types/api'
 
 interface PatientSidebarProps {
   patients: Patient[]
@@ -12,16 +12,6 @@ interface PatientSidebarProps {
   onPatientCreated: (patient: Patient) => void
   isLoading: boolean
   hasError: boolean
-}
-
-function formatSexLabel(sex: PatientSex): string {
-  if (sex === 'female') return 'Female'
-  if (sex === 'male') return 'Male'
-  return 'Other'
-}
-
-function formatVisitCount(count: number): string {
-  return `${count} ${count === 1 ? 'visit' : 'visits'}`
 }
 
 export function PatientSidebar({
@@ -84,40 +74,38 @@ export function PatientSidebar({
             </select>
           </div>
 
-          <ScrollArea className="hidden min-h-0 flex-1 md:block">
-            <nav aria-label="Patients" className="p-2">
-              <ul className="flex flex-col gap-1">
-                {patients.map((patient) => {
-                  const isSelected = patient.id === selectedPatientId
-                  return (
-                    <li key={patient.id}>
-                      <button
-                        type="button"
-                        onClick={() => onSelectPatient(patient.id)}
-                        aria-current={isSelected ? 'true' : undefined}
-                        className={cn(
-                          'flex min-h-14 w-full flex-col gap-1 rounded-lg border px-3 py-2.5 text-left transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
-                          isSelected
-                            ? 'border-border bg-background text-foreground shadow-2xs'
-                            : 'border-transparent text-sidebar-foreground hover:bg-sidebar-accent',
-                        )}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-sm font-medium">{patient.full_name}</span>
-                          <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                            {formatVisitCount(patient.visit_count)}
-                          </span>
-                        </div>
-                        <span className="text-xs text-muted-foreground">
-                          {patient.age} yrs · {formatSexLabel(patient.sex)}
+          <nav aria-label="Patients" className="hidden min-h-0 flex-1 overflow-y-auto p-2 md:block">
+            <ul className="flex flex-col gap-1">
+              {patients.map((patient) => {
+                const isSelected = patient.id === selectedPatientId
+                return (
+                  <li key={patient.id}>
+                    <button
+                      type="button"
+                      onClick={() => onSelectPatient(patient.id)}
+                      aria-current={isSelected ? 'true' : undefined}
+                      className={cn(
+                        'flex min-h-14 w-full flex-col gap-1 rounded-lg border px-3 py-2.5 text-left transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
+                        isSelected
+                          ? 'border-border bg-background text-foreground shadow-2xs'
+                          : 'border-transparent text-sidebar-foreground hover:bg-sidebar-accent',
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-sm font-medium">{patient.full_name}</span>
+                        <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                          {formatVisitCount(patient.visit_count)}
                         </span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            </nav>
-          </ScrollArea>
+                      </div>
+                      <span className="text-xs text-muted-foreground">
+                        {patient.age} yrs · {formatSexLabel(patient.sex)}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </nav>
         </>
       )}
     </aside>
