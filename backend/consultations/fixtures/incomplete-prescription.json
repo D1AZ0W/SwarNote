@@ -1,0 +1,92 @@
+{
+  "transcript": {
+    "raw_text": "Bachha lai hijo dekhi khoki ra halka jwaro cha. Temperature 100.2 F, SpO2 97 percent. Amoxicillin dine, ra cough syrup 5ml TDS.",
+    "detected_languages": [
+      "ne",
+      "en"
+    ],
+    "segments": [
+      {
+        "start_sec": 0.0,
+        "end_sec": 4.0,
+        "speaker": "clinician",
+        "text": "Bachha lai hijo dekhi khoki ra halka jwaro cha."
+      },
+      {
+        "start_sec": 4.0,
+        "end_sec": 7.8,
+        "speaker": "clinician",
+        "text": "Temperature 100.2 F, SpO2 97 percent."
+      },
+      {
+        "start_sec": 7.8,
+        "end_sec": 12.0,
+        "speaker": "clinician",
+        "text": "Amoxicillin dine, ra cough syrup 5ml TDS."
+      }
+    ]
+  },
+  "soap": {
+    "subjective": "Child presents with cough and mild fever since yesterday.",
+    "objective": "Temperature 100.2 F, SpO2 97%.",
+    "assessment": "Pediatric acute upper respiratory tract infection.",
+    "plan": "Start Amoxicillin (confirm weight-based dose, frequency, and duration) and cough syrup 5ml three times daily (confirm duration)."
+  },
+  "vitals": [
+    {
+      "type": "temperature",
+      "label": "Temperature",
+      "value": "100.2",
+      "unit": "F",
+      "confidence": 0.96,
+      "evidence_span": {
+        "start_char": 48,
+        "end_char": 67,
+        "quote": "Temperature 100.2 F"
+      }
+    },
+    {
+      "type": "spo2",
+      "label": "SpO2",
+      "value": "97",
+      "unit": "%",
+      "confidence": 0.95,
+      "evidence_span": {
+        "start_char": 69,
+        "end_char": 84,
+        "quote": "SpO2 97 percent"
+      }
+    }
+  ],
+  "medications": [
+    {
+      "name": "Amoxicillin",
+      "dose": null,
+      "frequency": null,
+      "duration": null,
+      "confidence": 0.78,
+      "needs_verification": false,
+      "verified_by_clinician": false,
+      "evidence_span": {
+        "start_char": 86,
+        "end_char": 102,
+        "quote": "Amoxicillin dine"
+      }
+    },
+    {
+      "name": "Cough syrup",
+      "dose": "5ml",
+      "frequency": "TDS",
+      "duration": null,
+      "confidence": 0.85,
+      "needs_verification": false,
+      "verified_by_clinician": false,
+      "evidence_span": {
+        "start_char": 107,
+        "end_char": 126,
+        "quote": "cough syrup 5ml TDS"
+      }
+    }
+  ],
+  "warnings": []
+}

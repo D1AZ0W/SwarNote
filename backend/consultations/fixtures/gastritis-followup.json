@@ -1,0 +1,78 @@
+{
+  "transcript": {
+    "raw_text": "Patient lai 2 hapta dekhi pet dukhne ra acidity cha, khana khaye pachi badhi huncha. BP 118/76 mmHg, pulse 82. Pantoprazole 40mg OD before breakfast for 14 days, ani spicy khana nakhane.",
+    "detected_languages": [
+      "ne",
+      "en"
+    ],
+    "segments": [
+      {
+        "start_sec": 0.0,
+        "end_sec": 6.1,
+        "speaker": "clinician",
+        "text": "Patient lai 2 hapta dekhi pet dukhne ra acidity cha, khana khaye pachi badhi huncha."
+      },
+      {
+        "start_sec": 6.1,
+        "end_sec": 9.8,
+        "speaker": "clinician",
+        "text": "BP 118/76 mmHg, pulse 82."
+      },
+      {
+        "start_sec": 9.8,
+        "end_sec": 16.0,
+        "speaker": "clinician",
+        "text": "Pantoprazole 40mg OD before breakfast for 14 days, ani spicy khana nakhane."
+      }
+    ]
+  },
+  "soap": {
+    "subjective": "Patient reports epigastric pain and acidity for 2 weeks, worsening after meals.",
+    "objective": "Blood pressure 118/76 mmHg, pulse 82 bpm.",
+    "assessment": "Acid peptic disease / gastritis follow-up.",
+    "plan": "Continue Pantoprazole 40mg once daily before breakfast for 14 days and avoid spicy foods."
+  },
+  "vitals": [
+    {
+      "type": "blood_pressure",
+      "label": "BP",
+      "value": "118/76",
+      "unit": "mmHg",
+      "confidence": 0.96,
+      "evidence_span": {
+        "start_char": 85,
+        "end_char": 99,
+        "quote": "BP 118/76 mmHg"
+      }
+    },
+    {
+      "type": "pulse",
+      "label": "Pulse",
+      "value": "82",
+      "unit": "bpm",
+      "confidence": 0.93,
+      "evidence_span": {
+        "start_char": 101,
+        "end_char": 109,
+        "quote": "pulse 82"
+      }
+    }
+  ],
+  "medications": [
+    {
+      "name": "Pantoprazole",
+      "dose": "40mg",
+      "frequency": "OD before breakfast",
+      "duration": "14 days",
+      "confidence": 0.97,
+      "needs_verification": false,
+      "verified_by_clinician": false,
+      "evidence_span": {
+        "start_char": 111,
+        "end_char": 160,
+        "quote": "Pantoprazole 40mg OD before breakfast for 14 days"
+      }
+    }
+  ],
+  "warnings": []
+}

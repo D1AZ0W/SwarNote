@@ -1,0 +1,99 @@
+{
+  "transcript": {
+    "raw_text": "Patient lai 3 din dekhi fever ra dry cough cha. Temperature 101.4 F, BP 130/85 mmHg cha. Azithromycin 500mg OD for 3 days ra Paracetamol dine.",
+    "detected_languages": [
+      "ne",
+      "en"
+    ],
+    "segments": [
+      {
+        "start_sec": 0.0,
+        "end_sec": 4.2,
+        "speaker": "clinician",
+        "text": "Patient lai 3 din dekhi fever ra dry cough cha."
+      },
+      {
+        "start_sec": 4.2,
+        "end_sec": 8.6,
+        "speaker": "clinician",
+        "text": "Temperature 101.4 F, BP 130/85 mmHg cha."
+      },
+      {
+        "start_sec": 8.6,
+        "end_sec": 13.5,
+        "speaker": "clinician",
+        "text": "Azithromycin 500mg OD for 3 days ra Paracetamol dine."
+      }
+    ]
+  },
+  "soap": {
+    "subjective": "Patient reports fever and dry cough for 3 days.",
+    "objective": "Temperature 101.4 F, Blood Pressure 130/85 mmHg.",
+    "assessment": "Acute febrile respiratory illness (likely upper/lower respiratory tract infection).",
+    "plan": "Start Azithromycin 500mg once daily for 3 days; supportive antipyretic (Paracetamol — verify exact dose and frequency)."
+  },
+  "vitals": [
+    {
+      "type": "temperature",
+      "label": "Temperature",
+      "value": "101.4",
+      "unit": "F",
+      "confidence": 0.96,
+      "evidence_span": {
+        "start_char": 48,
+        "end_char": 67,
+        "quote": "Temperature 101.4 F"
+      }
+    },
+    {
+      "type": "blood_pressure",
+      "label": "BP",
+      "value": "130/85",
+      "unit": "mmHg",
+      "confidence": 0.95,
+      "evidence_span": {
+        "start_char": 69,
+        "end_char": 83,
+        "quote": "BP 130/85 mmHg"
+      }
+    }
+  ],
+  "medications": [
+    {
+      "name": "Azithromycin",
+      "dose": "500mg",
+      "frequency": "OD",
+      "duration": "3 days",
+      "confidence": 0.94,
+      "needs_verification": false,
+      "verified_by_clinician": false,
+      "evidence_span": {
+        "start_char": 89,
+        "end_char": 121,
+        "quote": "Azithromycin 500mg OD for 3 days"
+      }
+    },
+    {
+      "name": "Paracetamol",
+      "dose": null,
+      "frequency": null,
+      "duration": null,
+      "confidence": 0.72,
+      "needs_verification": true,
+      "verified_by_clinician": false,
+      "evidence_span": {
+        "start_char": 125,
+        "end_char": 141,
+        "quote": "Paracetamol dine"
+      }
+    }
+  ],
+  "warnings": [
+    {
+      "code": "MISSING_DOSAGE",
+      "severity": "warning",
+      "field_path": "medications[1]",
+      "message": "Paracetamol is missing dose, frequency, and duration. Verify before signing."
+    }
+  ]
+}
