@@ -75,7 +75,7 @@ Open `http://localhost:5173`. Vite proxies `/api/*` requests to `http://localhos
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated frontend origins allowed by CORS. |
 | `SWARNOTE_AI_PROVIDER` | `mock` | Active extraction provider: `mock`, `gemini`, or `whisper-llm`. |
 | `GEMINI_API_KEY` | _(empty)_ | Google Gemini API key (required for `gemini` and `whisper-llm`). |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model ID for extraction and history summaries. |
+| `GEMINI_MODEL` | `gemini-4-hydrogen` | Gemini model ID for extraction and history summaries. |
 | `WHISPER_MODEL` | `large-v3` | `faster-whisper` model size used by `whisper-llm`. |
 
 ### Frontend (`frontend/.env`, optional)

@@ -146,6 +146,8 @@ def test_whisper_uses_whisper_transcript():
 
 
 def test_factory_builds_gemini_and_whisper_providers(settings):
+    assert settings.GEMINI_MODEL == DEFAULT_GEMINI_MODEL
+
     settings.SWARNOTE_AI_PROVIDER = "gemini"
     settings.GEMINI_API_KEY = "fake-key"
     settings.GEMINI_MODEL = "gemini-2.5-flash"

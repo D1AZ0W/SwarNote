@@ -95,5 +95,5 @@ REST_FRAMEWORK = {
 
 SWARNOTE_AI_PROVIDER = os.environ.get("SWARNOTE_AI_PROVIDER", "mock")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-4-hydrogen")
 WHISPER_MODEL = os.environ.get("WHISPER_MODEL", "large-v3")
