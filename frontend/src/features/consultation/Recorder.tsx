@@ -43,8 +43,17 @@ function filenameForMimeType(mimeType: string): string {
   return 'consultation.webm'
 }
 
+function readErrorProperty(error: unknown, key: 'name' | 'message'): string {
+  if (typeof error === 'object' && error !== null && key in error) {
+    const value = (error as Record<string, unknown>)[key]
+    if (typeof value === 'string') return value
+  }
+  return ''
+}
+
 function describeMicError(error: unknown): { isPermissionOrDevice: boolean; message: string } {
-  const name = error instanceof Error ? error.name : ''
+  // DOMException does not always inherit from Error across realms/runtimes.
+  const name = readErrorProperty(error, 'name')
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
     return {
       isPermissionOrDevice: true,
@@ -59,12 +68,10 @@ function describeMicError(error: unknown): { isPermissionOrDevice: boolean; mess
         'No microphone was found on this device. Connect a microphone, or choose a sample consultation below.',
     }
   }
+  const message = readErrorProperty(error, 'message')
   return {
     isPermissionOrDevice: false,
-    message:
-      error instanceof Error && error.message
-        ? error.message
-        : 'Could not start microphone recording.',
+    message: message || 'Could not start microphone recording.',
   }
 }
 
