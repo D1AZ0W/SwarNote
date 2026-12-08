@@ -126,9 +126,9 @@ def create_visit(patient: Patient, payload: ConsultationExtraction, role: Role) 
 
 @transaction.atomic
 def update_visit(visit: Visit, data: dict[str, Any], role: Role) -> Visit:
-    locked_visit = (
-        Visit.objects.select_for_update().select_related("patient", "soap_note").get(pk=visit.pk)
-    )
+    # Avoid select_related("soap_note") on FOR UPDATE: reverse OneToOne emits a LEFT OUTER JOIN,
+    # which PostgreSQL rejects with FeatureNotSupported.
+    locked_visit = Visit.objects.select_for_update().select_related("patient").get(pk=visit.pk)
     if locked_visit.status == VisitStatusChoices.SIGNED:
         raise VisitAlreadySigned()
 
@@ -215,9 +215,10 @@ def sign_visit(visit: Visit, role: Role, acknowledge_warnings: bool = False) -> 
     if role != "doctor":
         raise RolePermissionDenied("Nurses cannot modify medications or sign clinical notes.")
 
+    # Avoid select_related("soap_note") on FOR UPDATE (PostgreSQL rejects outer-join locks).
     locked_visit = (
         Visit.objects.select_for_update()
-        .select_related("patient", "soap_note")
+        .select_related("patient")
         .prefetch_related(*_VISIT_PREFETCH_FIELDS)
         .get(pk=visit.pk)
     )

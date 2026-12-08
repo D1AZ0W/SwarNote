@@ -5,10 +5,13 @@ from unittest.mock import MagicMock
 
 import pytest
 from django.core.management import call_command
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from consultations.samples import load_fixture
 from patients.models import Patient, Visit
+from patients.services import sign_visit, update_visit
 
 
 def _patch_summarize_history(monkeypatch, mock_fn):
@@ -578,3 +581,33 @@ def test_detail_query_count(django_assert_max_num_queries):
     body = detail_resp.json()
     assert body["visit_count"] == 3
     assert len(body["visits"]) == 3
+
+
+@pytest.mark.django_db
+def test_visit_lock_queries_avoid_outer_join():
+    client = APIClient()
+    patient = Patient.objects.create(full_name="Sita Gurung", age=34, sex="female")
+    create_resp = client.post(
+        f"/api/patients/{patient.id}/visits/",
+        load_fixture("gastritis-followup"),
+        format="json",
+    )
+    visit = Visit.objects.get(pk=create_resp.json()["id"])
+
+    with CaptureQueriesContext(connection) as patch_queries:
+        update_visit(visit, {"soap_note": {"plan": "Updated plan"}}, role="doctor")
+
+    patch_visit_selects = [
+        q["sql"] for q in patch_queries if "SELECT" in q["sql"] and 'FROM "visits"' in q["sql"]
+    ]
+    assert patch_visit_selects
+    assert "LEFT OUTER JOIN" not in patch_visit_selects[0]
+
+    with CaptureQueriesContext(connection) as sign_queries:
+        sign_visit(visit, role="doctor", acknowledge_warnings=False)
+
+    sign_visit_selects = [
+        q["sql"] for q in sign_queries if "SELECT" in q["sql"] and 'FROM "visits"' in q["sql"]
+    ]
+    assert sign_visit_selects
+    assert "LEFT OUTER JOIN" not in sign_visit_selects[0]
