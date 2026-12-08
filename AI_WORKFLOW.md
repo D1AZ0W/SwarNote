@@ -1,14 +1,35 @@
 # SwarNote — AI Engineering Workflow & Code Review Log
 
-This log documents real bugs, edge cases, and security/reliability issues caught while reviewing AI-generated code in SwarNote, backed by automated regression tests.
-
-## Entry Template
-
-### [N]. Short title (`branch` / `commit`)
-1. **What failed / what was caught:** ...
-2. **Root cause & fix:** ...
-3. **Automated regression test:** `path/to/test::test_name`
+SwarNote was built with a spec-first workflow: [`SPEC.md`](SPEC.md) pinned the REST contract, Pydantic v2 extraction schema, role rules, and error codes before code generation, and [`AGENTS.md`](AGENTS.md) required a manual code-review pass and automated regression test for every real defect caught.
 
 ---
 
-*(Entries will be added as real review catches are logged.)*
+### 1. PostgreSQL `FOR UPDATE` crash on nullable `LEFT OUTER JOIN` (`fix/review-pass` / `a7963b3`)
+1. **What failed / what was caught:** Both `update_visit` and `sign_visit` in `backend/patients/services.py` chained `Visit.objects.select_for_update().select_related("patient", "soap_note")`. Tests passed against SQLite (where `select_for_update()` is a no-op), but PostgreSQL rejects `FOR UPDATE` on the nullable side of a reverse `OneToOneField` `LEFT OUTER JOIN` (`FeatureNotSupported`), breaking every `PATCH /api/visits/{id}/` and `POST /api/visits/{id}/sign/` in production.
+2. **Root cause & fix:** Reverse `OneToOne` `select_related("soap_note")` emits `LEFT OUTER JOIN "soap_notes"`. Removed `"soap_note"` from both locking queries (`select_related("patient")` uses an `INNER JOIN`; `update_visit` already uses `SoapNote.objects.get_or_create`, and `sign_visit` loads relations after commit via `_load_visit_with_relations`).
+3. **Automated regression test:** `backend/patients/tests/test_records.py::test_visit_lock_queries_avoid_outer_join`
+
+### 2. Malformed AI JSON skipped single-retry repair & lazy Whisper errors leaked `500` (`fix/review-pass` / `d84ec29`)
+1. **What failed / what was caught:** When Gemini returned truncated or non-JSON text, `GeminiConsultationProvider` raised `ProviderError`, which `process_consultation` mapped straight to `502` without executing the SPEC §5 single repair retry. In `WhisperLLMProvider._transcribe`, iterating `faster-whisper`'s lazy segment generator ran outside `try/except`, leaking uncaught runtime errors as `500 INTERNAL_ERROR`. Separately, non-object JSON bodies (`[]`) crashed `ProcessConsultationView` with `AttributeError`, and unrecorded sample fallback failed when `SWARNOTE_AI_PROVIDER=gemini` lacked an API key.
+2. **Root cause & fix:** Added `ProviderMalformedOutputError(ProviderError)` in `consultations/providers/base.py`, raised it on empty/malformed/non-object JSON in `providers/gemini.py`, and caught `(ValidationError, ProviderMalformedOutputError)` for the single retry in `consultations/services.py` and `eval/benchmark.ipynb`. Moved segment iteration inside `try/except` in `providers/whisper_llm.py`, guarded `isinstance(request.data, dict)` and `get_provider()` errors in `consultations/views.py`, and short-circuited unrecorded sample fallback to fixtures in `process_sample`.
+3. **Automated regression test:** `backend/consultations/tests/test_process.py::test_malformed_json_triggers_single_retry_and_recovers`, `test_process_non_object_json_returns_400_missing_input`, `test_process_sample_unrecorded_gemini_without_key_uses_fixture`, `test_process_upload_misconfigured_provider_returns_502`; `backend/consultations/tests/test_providers.py::test_whisper_generator_error_maps_to_provider_error`
+
+### 3. DRF dual `ScopedRateThrottle` overwrite & import-time rate binding (`feat/backend-ai` / `86d0c95`)
+1. **What failed / what was caught:** Applying both `10/min` burst and `60/day` daily throttles on `POST /api/consultations/process/` using DRF's `ScopedRateThrottle` silently disabled throttling because `ScopedRateThrottle.allow_request()` overwrites `self.scope` from `view.throttle_scope`, while `SimpleRateThrottle.THROTTLE_RATES` bound `DEFAULT_THROTTLE_RATES` at import time and ignored test overrides.
+2. **Root cause & fix:** Subclassed `ScopedRateThrottle` as `_ConsultationThrottle` in `backend/consultations/views.py` to preserve each subclass's `scope` and read `api_settings.DEFAULT_THROTTLE_RATES` dynamically per request.
+3. **Automated regression test:** `backend/consultations/tests/test_process.py::test_throttle_burst_429`
+
+### 4. Pydantic `ValidationError` returning `500` & signed-visit `409` vs nurse `403` ordering (`feat/backend-records` / `8c6e40f`)
+1. **What failed / what was caught:** Calling `ConsultationExtraction.model_validate(request.data)` directly in `PatientVisitCreateView` raised `pydantic.ValidationError`, which DRF's custom exception handler mapped to `500 INTERNAL_ERROR` instead of `400 VALIDATION_ERROR`. On `PATCH /api/visits/{id}/`, checking nurse medication restrictions before visit status returned `403` instead of `409 VISIT_ALREADY_SIGNED` for a nurse patching a signed visit.
+2. **Root cause & fix:** Converted Pydantic errors to DRF `ValidationError` via `_pydantic_error_to_drf` in `backend/patients/views.py`, and enforced `VisitAlreadySigned` before `RolePermissionDenied` in both `VisitDetailView.patch` and `patients/services.py::update_visit`.
+3. **Automated regression test:** `backend/patients/tests/test_records.py::test_create_visit_flags_missing_dosage`, `test_patch_signed_409`
+
+### 5. Signing an unsaved extraction posted to `/api/visits//sign/` & cross-realm `DOMException` (`feat/frontend-workspace` / `5a6ea94`, `835cf9f`)
+1. **What failed / what was caught:** Clicking **Verify & sign note** directly after processing a sample (without clicking **Save draft** first) created the visit, then called `signVisit.mutateAsync`, whose closure still held `savedVisit?.id ?? ""` until the next render—posting to `/api/visits//sign/`. In `Recorder.tsx`, `error instanceof Error` returned `false` for `DOMException` in jsdom/cross-realm runtimes, routing `NotAllowedError` to a generic toast instead of `MicDeniedCard`.
+2. **Root cause & fix:** Posted directly to `/api/visits/${createdVisitId}/sign/` with explicit TanStack Query invalidation when signing creates the visit in the same handler (`ConsultationWorkspace.tsx`), and inspected `name`/`message` properties safely in `Recorder.tsx::describeMicError`.
+3. **Automated regression test:** `frontend/src/features/consultation/ConsultationWorkspace.test.tsx` (`creates visit then signs when signing an unsaved sample extraction`; `mic denied shows sample clips`)
+
+### 6. Silent no-op `tsc --noEmit` in Vite template & Vitest/Playwright test collision (`feat/frontend-core` / `3675104`; `feat/e2e-hardening` / `94798e5`)
+1. **What failed / what was caught:** Vite's scaffolded `tsconfig.json` used `"files": []` with project references, causing `pnpm exec tsc --noEmit` to inspect zero files and exit `0` even with broken types in `src/`. Later, adding Playwright specs under `frontend/e2e/` broke `pnpm test` because Vitest discovered `*.spec.ts` files and threw `Playwright Test did not expect test() to be called here`.
+2. **Root cause & fix:** Consolidated `"strict": true`, `"include": ["src"]`, and `@/*` path aliases directly into `frontend/tsconfig.json`, and scoped `test.include` in `frontend/vite.config.ts` to `['src/**/*.test.{ts,tsx}']`.
+3. **Automated regression test:** Verified via `pnpm exec tsc --noEmit --listFilesOnly` (covers all `src/` files), `pnpm test` (Vitest), and `pnpm exec playwright test` (Playwright E2E) in `.github/workflows/ci.yml`.
