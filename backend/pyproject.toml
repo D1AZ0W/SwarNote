@@ -1,0 +1,40 @@
+[project]
+name = "swarnote-backend"
+version = "0.1.0"
+description = "SwarNote bilingual Nepali-English clinical note co-pilot backend"
+requires-python = ">=3.12"
+dependencies = [
+    "django>=5.1,<5.2",
+    "djangorestframework>=3.15",
+    "pydantic>=2.7",
+    "psycopg[binary]>=3.2",
+    "dj-database-url>=2.2",
+    "django-cors-headers>=4.4",
+    "google-genai>=1.0",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+whisper = ["faster-whisper>=1.0"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-django>=4.9",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "DJ"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "swarnote.settings"
+python_files = ["test_*.py"]
+pythonpath = ["."]
