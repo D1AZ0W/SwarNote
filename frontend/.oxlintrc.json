@@ -7,7 +7,7 @@
   },
   "overrides": [
     {
-      "files": ["src/components/ui/**", "src/lib/role.tsx"],
+      "files": ["src/components/ui/**", "src/lib/role.tsx", "src/lib/theme.tsx"],
       "rules": {
         "react/only-export-components": "off"
       }

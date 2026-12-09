@@ -43,7 +43,9 @@ export function SummaryCard({ patientId }: SummaryCardProps) {
       <CardHeader>
         <CardTitle>Clinical history summary</CardTitle>
         {hasSummary && summary ? (
-          <CardDescription>Based on {formatVisitCount(summary.visit_count)}</CardDescription>
+          <CardDescription className="tabular-nums">
+            Based on {formatVisitCount(summary.visit_count)}
+          </CardDescription>
         ) : null}
         {hasSummary ? (
           <CardAction>
@@ -93,7 +95,7 @@ export function SummaryCard({ patientId }: SummaryCardProps) {
             </AlertDescription>
           </Alert>
         ) : hasSummary && summary ? (
-          <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm leading-relaxed text-foreground">
+          <ul className="flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-foreground marker:text-primary/70">
             {summary.bullets.map((bullet, index) => (
               <li key={index}>{bullet}</li>
             ))}

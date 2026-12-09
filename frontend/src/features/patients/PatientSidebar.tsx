@@ -25,15 +25,17 @@ export function PatientSidebar({
   return (
     <aside
       aria-label="Patient directory"
-      className="w-full shrink-0 border-b bg-sidebar print:hidden md:flex md:w-72 md:flex-col md:border-r md:border-b-0"
+      className="w-full shrink-0 border-b border-sidebar-border bg-sidebar print:hidden md:flex md:w-72 md:flex-col md:border-r md:border-b-0"
     >
-      <div className="flex items-center justify-between gap-2 px-4 py-3 md:border-b">
-        <div className="flex items-baseline gap-2">
-          <h2 className="text-sm font-semibold tracking-tight text-sidebar-foreground">
+      <div className="flex items-center justify-between gap-2 px-4 py-3 md:border-b md:border-sidebar-border">
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-semibold tracking-[-0.015em] text-sidebar-foreground">
             Patients
           </h2>
           {!isLoading && !hasError ? (
-            <span className="font-mono text-xs text-muted-foreground">{patients.length}</span>
+            <span className="rounded-full bg-sidebar-accent px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
+              {patients.length}
+            </span>
           ) : null}
         </div>
         <NewPatientDialog onCreated={onPatientCreated} />
@@ -63,7 +65,7 @@ export function PatientSidebar({
               onChange={(e) => {
                 if (e.target.value) onSelectPatient(e.target.value)
               }}
-              className="h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground shadow-2xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/45"
             >
               {patients.map((patient) => (
                 <option key={patient.id} value={patient.id}>
@@ -85,19 +87,25 @@ export function PatientSidebar({
                       onClick={() => onSelectPatient(patient.id)}
                       aria-current={isSelected ? 'true' : undefined}
                       className={cn(
-                        'flex min-h-14 w-full flex-col gap-1 rounded-lg border px-3 py-2.5 text-left transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
+                        'relative flex min-h-14 w-full flex-col gap-1 overflow-hidden rounded-lg border px-3 py-2.5 text-left transition-[transform,background-color,border-color,box-shadow] duration-100 ease-out outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/45 active:scale-[0.985]',
                         isSelected
-                          ? 'border-border bg-background text-foreground shadow-2xs'
-                          : 'border-transparent text-sidebar-foreground hover:bg-sidebar-accent',
+                          ? 'border-primary/35 bg-card pl-3.5 text-foreground shadow-xs ring-1 ring-primary/15'
+                          : 'border-transparent text-sidebar-foreground hover:border-sidebar-border/80 hover:bg-sidebar-accent/80',
                       )}
                     >
+                      {isSelected ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-y-2 left-1 w-0.5 rounded-full bg-primary"
+                        />
+                      ) : null}
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate text-sm font-medium">{patient.full_name}</span>
-                        <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                        <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
                           {formatVisitCount(patient.visit_count)}
                         </span>
                       </div>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs tabular-nums text-muted-foreground">
                         {patient.age} yrs · {formatSexLabel(patient.sex)}
                       </span>
                     </button>

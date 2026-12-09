@@ -17,7 +17,7 @@ export function MicDeniedCard({
   ...sampleProps
 }: MicDeniedCardProps) {
   return (
-    <div className="flex flex-col gap-5 rounded-xl border border-warning-border bg-card p-5">
+    <div className="flex flex-col gap-5 rounded-xl border border-warning-border bg-card p-5 shadow-xs">
       <Alert className="border-warning-border bg-warning-surface text-warning-foreground">
         <MicOffIcon />
         <AlertTitle>Microphone unavailable</AlertTitle>
@@ -29,7 +29,7 @@ export function MicDeniedCard({
               variant="outline"
               size="sm"
               onClick={onRetryMic}
-              className="bg-background text-foreground transition-transform duration-150 ease-out active:scale-[0.97]"
+              className="bg-background text-foreground"
             >
               <RefreshCwIcon data-icon="inline-start" />
               Try microphone again

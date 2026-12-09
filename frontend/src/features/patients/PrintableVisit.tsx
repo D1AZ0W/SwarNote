@@ -22,13 +22,18 @@ export function PrintableVisit({ patient, visit }: PrintableVisitProps) {
   if (!visit) return null
 
   return (
-    <article aria-label="Printable clinical note" className="hidden text-foreground print:block">
+    <article
+      aria-label="Printable clinical note"
+      className="hidden bg-white text-black print:block"
+    >
       <header className="flex items-start justify-between gap-4 pb-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-semibold tracking-tight">SwarNote — Clinical Visit Note</h1>
-          <p className="text-xs text-muted-foreground">Synthetic demo data — no real patients</p>
+          <h1 className="text-xl font-semibold tracking-[-0.025em] text-black">
+            SwarNote — Clinical Visit Note
+          </h1>
+          <p className="text-xs text-neutral-600">Synthetic demo data — no real patients</p>
         </div>
-        <div className="text-right font-mono text-xs text-muted-foreground">
+        <div className="text-right font-mono text-xs tabular-nums text-neutral-600">
           <div>Status: {visit.status === 'signed' ? 'Signed' : 'Draft'}</div>
           <div>Visit ID: {visit.id}</div>
         </div>
@@ -80,7 +85,7 @@ export function PrintableVisit({ patient, visit }: PrintableVisitProps) {
               {visit.vitals.map((vital) => (
                 <li key={vital.id} className="flex justify-between gap-2 border-b pb-1">
                   <span>{vital.label}</span>
-                  <span className="font-mono">
+                  <span className="font-mono tabular-nums">
                     {vital.value}
                     {vital.unit ? ` ${vital.unit}` : ''}
                   </span>
