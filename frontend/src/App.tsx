@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, AudioLines, Users } from 'lucide-react'
+import { AlertCircle, Users } from 'lucide-react'
 
 import { qk, usePatients } from '@/api/queries'
 import { ThemeToggle } from '@/components/ThemeToggle'
@@ -93,22 +93,18 @@ export function App() {
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <header className="frosted-chrome sticky top-0 z-20 border-b border-border/75 bg-background/80 backdrop-blur-xl backdrop-saturate-150 print:hidden">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/20"
-              aria-hidden="true"
-            >
-              <AudioLines className="size-4" />
-            </span>
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-              <span className="text-base font-semibold tracking-[-0.02em] text-foreground">
-                SwarNote
-              </span>
-              <span className="text-xs text-muted-foreground">
-                Synthetic demo data — no real patients
-              </span>
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 sm:px-6">
+          <div className="flex min-w-0 items-center">
+            <img
+              src="/logo.png"
+              alt="SwarNote"
+              className="h-12 w-auto shrink-0 object-contain sm:h-14 dark:hidden"
+            />
+            <img
+              src="/logo-dark.png"
+              alt="SwarNote"
+              className="hidden h-12 w-auto shrink-0 object-contain sm:h-14 dark:block"
+            />
           </div>
 
           <div className="flex items-center gap-2.5">
