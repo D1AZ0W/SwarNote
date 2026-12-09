@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -86,10 +86,14 @@ describe('ThemeProvider and ThemeToggle', () => {
     expect(screen.getByTestId('resolved-theme').textContent).toBe('light')
     expect(document.documentElement.classList.contains('dark')).toBe(false)
 
-    media.setMatches(true)
-    expect(await screen.findByText('dark', { selector: '[data-testid="resolved-theme"]' })).toBeTruthy()
-    expect(document.documentElement.classList.contains('dark')).toBe(true)
-    expect(document.documentElement.style.colorScheme).toBe('dark')
+    act(() => {
+      media.setMatches(true)
+    })
+    await waitFor(() => {
+      expect(screen.getByTestId('resolved-theme').textContent).toBe('dark')
+      expect(document.documentElement.classList.contains('dark')).toBe(true)
+      expect(document.documentElement.style.colorScheme).toBe('dark')
+    })
   })
 
   it('initializes from persisted localStorage theme', () => {

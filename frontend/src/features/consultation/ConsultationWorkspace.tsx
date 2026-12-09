@@ -435,7 +435,7 @@ function ConsultationWorkspaceInner({
       aria-label="Consultation workspace"
       data-patient-id={patientId}
       data-visit-id={savedVisit?.id}
-      className="flex flex-col gap-5 rounded-xl border bg-background p-4 sm:p-6"
+      className="flex flex-col gap-5 rounded-xl border bg-card p-4 shadow-xs sm:p-6"
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
