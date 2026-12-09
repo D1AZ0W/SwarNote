@@ -31,7 +31,7 @@ except ImportError:  # pragma: no cover
     InteractionsTimeoutError = ()  # type: ignore[assignment,misc]
     GeminiNextGenAPIClientError = ()  # type: ignore[assignment,misc]
 
-DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 _DEPRECATED_MODEL_PREFIXES = ("gemini-2.5", "gemini-2.0", "gemini-1.5")
 
 _MIME_ALIASES = {
