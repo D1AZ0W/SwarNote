@@ -309,6 +309,12 @@ export function Recorder({ onAudioReady, onMicDenied, disabled = false }: Record
             </CardDescription>
           </div>
           <div className="flex items-center gap-3 font-mono text-sm tabular-nums text-foreground">
+            {isRecording ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
+                <span className="size-1.5 rounded-full bg-destructive" aria-hidden="true" />
+                Recording
+              </span>
+            ) : null}
             <span aria-live="off" data-testid="recorder-timer">
               {formatClock(elapsedSec)} / {formatClock(MAX_RECORDING_SECONDS)}
             </span>
@@ -334,7 +340,11 @@ export function Recorder({ onAudioReady, onMicDenied, disabled = false }: Record
             className="h-2 w-full overflow-hidden rounded-full bg-muted"
           >
             <div
-              className="h-full w-full origin-left rounded-full bg-foreground transition-transform duration-100 ease-out"
+              className={
+                isRecording
+                  ? 'h-full w-full origin-left rounded-full bg-primary transition-transform duration-100 ease-out'
+                  : 'h-full w-full origin-left rounded-full bg-muted-foreground/30 transition-transform duration-100 ease-out'
+              }
               style={{ transform: `scaleX(${(isRecording ? inputLevel : 0) / 100})` }}
             />
           </div>
@@ -347,7 +357,7 @@ export function Recorder({ onAudioReady, onMicDenied, disabled = false }: Record
               variant="destructive"
               size="lg"
               onClick={() => stopRecording('manual')}
-              className="min-h-11 transition-transform duration-150 ease-out active:scale-[0.97]"
+              className="min-h-11"
             >
               <SquareIcon data-icon="inline-start" />
               Stop and process
@@ -358,7 +368,7 @@ export function Recorder({ onAudioReady, onMicDenied, disabled = false }: Record
               size="lg"
               disabled={disabled}
               onClick={() => void handleStartRecording()}
-              className="min-h-11 transition-transform duration-150 ease-out active:scale-[0.97]"
+              className="min-h-11"
             >
               <MicIcon data-icon="inline-start" />
               Start recording

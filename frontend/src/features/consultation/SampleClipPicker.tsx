@@ -85,7 +85,11 @@ export function SampleClipPicker({
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
       {samples.map((sample) => (
-        <Card key={sample.id} size="sm" className="justify-between">
+        <Card
+          key={sample.id}
+          size="sm"
+          className="justify-between transition-colors hover:border-primary/35"
+        >
           <CardHeader>
             <div className="flex items-start justify-between gap-2">
               <CardTitle className="text-sm font-semibold text-foreground">
@@ -107,7 +111,7 @@ export function SampleClipPicker({
               size="lg"
               disabled={disabled}
               onClick={() => onSelectSample(sample.id)}
-              className="w-full min-h-11 transition-transform duration-150 ease-out active:scale-[0.97]"
+              className="w-full min-h-11"
             >
               <PlayIcon data-icon="inline-start" />
               Use this sample

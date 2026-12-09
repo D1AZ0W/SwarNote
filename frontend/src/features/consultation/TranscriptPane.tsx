@@ -53,7 +53,7 @@ export function TranscriptPane({
   const after = validSpan ? rawText.slice(validSpan.end_char) : ''
 
   return (
-    <Card className="lg:sticky lg:top-4 lg:max-h-[calc(100vh-8rem)]">
+    <Card className="lg:sticky lg:top-16 lg:max-h-[calc(100dvh-5.5rem)]">
       <CardHeader className="border-b">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -89,7 +89,7 @@ export function TranscriptPane({
           </h3>
           <p
             data-testid="transcript-raw-text"
-            className="rounded-lg border bg-muted/30 p-3.5 text-sm leading-relaxed text-foreground whitespace-pre-wrap"
+            className="rounded-lg border bg-muted/35 p-3.5 text-sm leading-relaxed text-foreground whitespace-pre-wrap dark:bg-muted/25"
           >
             {before}
             {validSpan ? (
@@ -116,7 +116,7 @@ export function TranscriptPane({
                 {segments.map((segment, index) => (
                   <li
                     key={`${segment.start_sec}-${segment.end_sec}-${index}`}
-                    className="flex flex-col gap-1 rounded-lg border bg-card p-3"
+                    className="flex flex-col gap-1 rounded-lg border bg-card/80 p-3 transition-colors hover:border-border/90"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                       <span className="font-medium capitalize text-foreground">

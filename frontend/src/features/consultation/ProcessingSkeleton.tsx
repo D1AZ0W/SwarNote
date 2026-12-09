@@ -9,9 +9,10 @@ export function ProcessingSkeleton() {
       aria-live="polite"
       aria-label="Processing consultation audio"
     >
-      <p className="text-sm text-muted-foreground">
-        Transcribing audio and extracting structured SOAP note...
-      </p>
+      <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
+        <span className="size-2 rounded-full bg-primary" aria-hidden="true" />
+        <p>Transcribing audio and extracting structured SOAP note...</p>
+      </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>

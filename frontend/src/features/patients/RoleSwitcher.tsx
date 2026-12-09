@@ -23,11 +23,12 @@ export function RoleSwitcher() {
         value={role}
         onValueChange={handleValueChange}
         aria-label="Clinician role"
+        className="bg-muted/45 shadow-2xs dark:bg-muted/30"
       >
         <ToggleGroupItem
           value="doctor"
           aria-label="Doctor role"
-          className="min-h-9 px-3 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+          className="min-h-9 px-3 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-2xs"
         >
           <Stethoscope data-icon="inline-start" aria-hidden="true" />
           Doctor
@@ -35,7 +36,7 @@ export function RoleSwitcher() {
         <ToggleGroupItem
           value="nurse"
           aria-label="Nurse role"
-          className="min-h-9 px-3 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+          className="min-h-9 px-3 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-2xs"
         >
           <UserRound data-icon="inline-start" aria-hidden="true" />
           Nurse

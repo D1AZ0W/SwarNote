@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, Users } from 'lucide-react'
+import { AlertCircle, AudioLines, Users } from 'lucide-react'
 
 import { qk, usePatients } from '@/api/queries'
+import { ThemeToggle } from '@/components/ThemeToggle'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -73,16 +74,29 @@ export function App() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <header className="sticky top-0 z-20 border-b bg-background print:hidden">
+      <header className="frosted-chrome sticky top-0 z-20 border-b border-border/75 bg-background/80 backdrop-blur-xl backdrop-saturate-150 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <span className="text-base font-semibold tracking-tight text-foreground">SwarNote</span>
-            <span className="text-xs text-muted-foreground">
-              Synthetic demo data — no real patients
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/20"
+              aria-hidden="true"
+            >
+              <AudioLines className="size-4" />
             </span>
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <span className="text-base font-semibold tracking-[-0.02em] text-foreground">
+                SwarNote
+              </span>
+              <span className="text-xs text-muted-foreground">
+                Synthetic demo data — no real patients
+              </span>
+            </div>
           </div>
 
-          <RoleSwitcher />
+          <div className="flex items-center gap-2.5">
+            <ThemeToggle />
+            <RoleSwitcher />
+          </div>
         </div>
       </header>
 
@@ -97,7 +111,7 @@ export function App() {
         />
 
         <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 md:py-6">
-          <div className="mx-auto w-full max-w-4xl">
+          <div className="mx-auto w-full max-w-5xl">
             {patientsQuery.isLoading ? (
               <div className="flex flex-col gap-4" aria-busy="true">
                 <Skeleton className="h-14 w-full" />
@@ -129,9 +143,9 @@ export function App() {
             ) : (
               <section
                 aria-label="No patients"
-                className="flex flex-col items-start gap-3 rounded-xl border bg-card p-6"
+                className="flex flex-col items-start gap-3 rounded-xl border bg-card p-6 shadow-xs"
               >
-                <div className="flex size-10 items-center justify-center rounded-lg border bg-muted text-muted-foreground">
+                <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/20">
                   <Users className="size-5" aria-hidden="true" />
                 </div>
                 <div className="flex flex-col gap-1">

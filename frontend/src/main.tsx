@@ -6,6 +6,7 @@ import App from '@/App'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { RoleProvider } from '@/lib/role'
+import { ThemeProvider } from '@/lib/theme'
 import '@/index.css'
 
 const queryClient = new QueryClient({
@@ -20,12 +21,14 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RoleProvider>
-        <TooltipProvider>
-          <App />
-          <Toaster position="bottom-right" />
-        </TooltipProvider>
-      </RoleProvider>
+      <ThemeProvider>
+        <RoleProvider>
+          <TooltipProvider>
+            <App />
+            <Toaster position="bottom-right" />
+          </TooltipProvider>
+        </RoleProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   </StrictMode>,
 )
