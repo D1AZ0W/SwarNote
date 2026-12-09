@@ -533,4 +533,78 @@ describe('ConsultationWorkspace', () => {
       expect(screen.getByText('Signed visits cannot be edited.')).toBeTruthy()
     })
   })
+
+  it('insecure HTTP context explains HTTPS or localhost requirement', async () => {
+    const user = userEvent.setup()
+    fetchMock.mockResolvedValueOnce(jsonResponse(DEMO_SAMPLES))
+
+    const originalMediaDevices = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
+    const originalIsSecureContext = Object.getOwnPropertyDescriptor(window, 'isSecureContext')
+
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: undefined,
+    })
+    Object.defineProperty(window, 'isSecureContext', {
+      configurable: true,
+      value: false,
+    })
+
+    try {
+      renderWorkspace()
+
+      await waitFor(() => {
+        expect(screen.getByText('Acute Febrile Illness')).toBeTruthy()
+      })
+
+      await user.click(screen.getByRole('button', { name: /start recording/i }))
+
+      await waitFor(() => {
+        expect(screen.getByText('Microphone unavailable')).toBeTruthy()
+      })
+      expect(screen.getByText(/requires https or http:\/\/localhost/i)).toBeTruthy()
+      expect(screen.getByText('Acute Febrile Illness')).toBeTruthy()
+    } finally {
+      if (originalMediaDevices) {
+        Object.defineProperty(navigator, 'mediaDevices', originalMediaDevices)
+      } else {
+        Reflect.deleteProperty(navigator, 'mediaDevices')
+      }
+      if (originalIsSecureContext) {
+        Object.defineProperty(window, 'isSecureContext', originalIsSecureContext)
+      } else {
+        Reflect.deleteProperty(window, 'isSecureContext')
+      }
+    }
+  })
+
+  it('clicking a medication input does not trigger transcript highlight', async () => {
+    const user = userEvent.setup()
+    const scrollIntoViewMock = vi.fn()
+    HTMLElement.prototype.scrollIntoView = scrollIntoViewMock
+
+    renderWorkspace({ visit: makeVisit() })
+
+    const paracetamolCard = screen.getByRole('article', { name: 'Paracetamol' })
+    const doseInput = within(paracetamolCard).getByLabelText('Dose')
+    await user.click(doseInput)
+
+    expect(screen.queryByTestId('active-transcript-quote')).toBeNull()
+    expect(scrollIntoViewMock).not.toHaveBeenCalled()
+  })
+
+  it('signed visit labels medications read-only', () => {
+    renderWorkspace({
+      visit: makeVisit({
+        status: 'signed',
+        signed_by_role: 'doctor',
+        signed_at: '2026-12-08T12:30:00Z',
+      }),
+    })
+
+    expect(screen.getByText('Signed — read only')).toBeTruthy()
+    const paracetamolCard = screen.getByRole('article', { name: 'Paracetamol' })
+    const doseInput = within(paracetamolCard).getByLabelText('Dose') as HTMLInputElement
+    expect(doseInput.readOnly).toBe(true)
+  })
 })

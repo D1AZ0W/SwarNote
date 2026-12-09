@@ -53,7 +53,11 @@ export function MedicationList({
       <CardHeader className="border-b">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle>Medications</CardTitle>
-          {role === 'nurse' && !isSigned ? (
+          {isSigned ? (
+            <CardDescription className="text-xs font-medium text-muted-foreground">
+              Signed — read only
+            </CardDescription>
+          ) : role === 'nurse' ? (
             <CardDescription className="text-xs font-medium text-muted-foreground">
               Doctor reviews medications
             </CardDescription>
@@ -127,7 +131,10 @@ export function MedicationList({
                   </Button>
                 </div>
 
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <div
+                  className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
+                  onClick={(event) => event.stopPropagation()}
+                >
                   <div className="flex flex-col gap-1">
                     <Label htmlFor={doseId} className="text-xs text-muted-foreground">
                       Dose
@@ -138,7 +145,7 @@ export function MedicationList({
                       readOnly={medsReadOnly}
                       aria-readonly={medsReadOnly}
                       onChange={(event) => handleFieldChange(index, 'dose', event.target.value)}
-                      className={cn(medsReadOnly && 'bg-muted/40 text-muted-foreground')}
+                      className={cn(medsReadOnly && 'cursor-not-allowed bg-muted/40 text-muted-foreground')}
                     />
                   </div>
 
@@ -154,7 +161,7 @@ export function MedicationList({
                       onChange={(event) =>
                         handleFieldChange(index, 'frequency', event.target.value)
                       }
-                      className={cn(medsReadOnly && 'bg-muted/40 text-muted-foreground')}
+                      className={cn(medsReadOnly && 'cursor-not-allowed bg-muted/40 text-muted-foreground')}
                     />
                   </div>
 
@@ -168,7 +175,7 @@ export function MedicationList({
                       readOnly={medsReadOnly}
                       aria-readonly={medsReadOnly}
                       onChange={(event) => handleFieldChange(index, 'duration', event.target.value)}
-                      className={cn(medsReadOnly && 'bg-muted/40 text-muted-foreground')}
+                      className={cn(medsReadOnly && 'cursor-not-allowed bg-muted/40 text-muted-foreground')}
                     />
                   </div>
                 </div>

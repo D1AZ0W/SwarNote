@@ -54,6 +54,13 @@ function readErrorProperty(error: unknown, key: 'name' | 'message'): string {
 function describeMicError(error: unknown): { isPermissionOrDevice: boolean; message: string } {
   // DOMException does not always inherit from Error across realms/runtimes.
   const name = readErrorProperty(error, 'name')
+  if (name === 'SecurityError') {
+    return {
+      isPermissionOrDevice: true,
+      message:
+        'Live microphone recording requires HTTPS or http://localhost. Open SwarNote over HTTPS or localhost, or choose a sample consultation below.',
+    }
+  }
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
     return {
       isPermissionOrDevice: true,
@@ -66,6 +73,13 @@ function describeMicError(error: unknown): { isPermissionOrDevice: boolean; mess
       isPermissionOrDevice: true,
       message:
         'No microphone was found on this device. Connect a microphone, or choose a sample consultation below.',
+    }
+  }
+  if (name === 'NotReadableError' || name === 'TrackStartError') {
+    return {
+      isPermissionOrDevice: true,
+      message:
+        'Microphone is busy or could not be read. Close other apps using the mic, or choose a sample consultation below.',
     }
   }
   const message = readErrorProperty(error, 'message')
@@ -171,6 +185,12 @@ export function Recorder({ onAudioReady, onMicDenied, disabled = false }: Record
     if (disabled || isRecording) return
 
     if (!navigator.mediaDevices?.getUserMedia) {
+      if (typeof window !== 'undefined' && window.isSecureContext === false) {
+        onMicDenied(
+          'Live microphone recording requires HTTPS or http://localhost. Open SwarNote over HTTPS or localhost, or choose a sample consultation below.',
+        )
+        return
+      }
       onMicDenied(
         'This browser does not support live microphone recording. Choose a sample consultation below.',
       )

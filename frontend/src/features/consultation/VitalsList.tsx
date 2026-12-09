@@ -77,7 +77,10 @@ export function VitalsList({
                     </Button>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div
+                    className="grid grid-cols-2 gap-2.5"
+                    onClick={(event) => event.stopPropagation()}
+                  >
                     <div className="flex flex-col gap-1">
                       <Label htmlFor={valueId} className="text-xs text-muted-foreground">
                         Value
@@ -88,7 +91,10 @@ export function VitalsList({
                         readOnly={readOnly}
                         aria-readonly={readOnly}
                         onChange={(event) => handleVitalFieldChange(index, 'value', event.target.value)}
-                        className={cn('font-mono', readOnly && 'bg-muted/40 text-muted-foreground')}
+                        className={cn(
+                          'font-mono',
+                          readOnly && 'cursor-not-allowed bg-muted/40 text-muted-foreground',
+                        )}
                       />
                     </div>
                     <div className="flex flex-col gap-1">
@@ -101,7 +107,10 @@ export function VitalsList({
                         readOnly={readOnly}
                         aria-readonly={readOnly}
                         onChange={(event) => handleVitalFieldChange(index, 'unit', event.target.value)}
-                        className={cn('font-mono', readOnly && 'bg-muted/40 text-muted-foreground')}
+                        className={cn(
+                          'font-mono',
+                          readOnly && 'cursor-not-allowed bg-muted/40 text-muted-foreground',
+                        )}
                       />
                     </div>
                   </div>

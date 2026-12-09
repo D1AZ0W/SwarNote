@@ -41,7 +41,7 @@ export function SoapEditor({ soap, onChange, readOnly }: SoapEditorProps) {
                   })
                 }
                 rows={3}
-                className={cn(readOnly && 'bg-muted/40 text-muted-foreground')}
+                className={cn(readOnly && 'cursor-not-allowed bg-muted/40 text-muted-foreground')}
               />
             </div>
           )
