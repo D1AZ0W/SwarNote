@@ -58,6 +58,7 @@ export interface ConsultationWorkspaceProps {
   patientId: string
   visit?: Visit
   onClose: () => void
+  onVisitCreated?: (visit: Visit) => void
   onVisitDeleted?: () => void
 }
 
@@ -196,14 +197,11 @@ function ConsultationInputStage({
   )
 }
 
-export function ConsultationWorkspace(props: ConsultationWorkspaceProps) {
-  return <ConsultationWorkspaceInner key={props.visit?.id ?? 'new'} {...props} />
-}
-
-function ConsultationWorkspaceInner({
+export function ConsultationWorkspace({
   patientId,
   visit,
   onClose,
+  onVisitCreated,
   onVisitDeleted,
 }: ConsultationWorkspaceProps) {
   const { role } = useRole()
@@ -303,6 +301,7 @@ function ConsultationWorkspaceInner({
       if (!savedVisit) {
         const created = await createVisit.mutateAsync(buildCreatePayload(draft))
         syncFromVisit(created)
+        onVisitCreated?.(created)
       } else {
         const updated = await updateVisit.mutateAsync(buildUpdatePayload(draft))
         syncFromVisit(updated)
@@ -318,6 +317,7 @@ function ConsultationWorkspaceInner({
     draft,
     isBusy,
     isSigned,
+    onVisitCreated,
     savedVisit,
     syncFromVisit,
     updateVisit,
@@ -333,6 +333,7 @@ function ConsultationWorkspaceInner({
       if (!savedVisit) {
         const created = await createVisit.mutateAsync(buildCreatePayload(draft))
         syncFromVisit(created)
+        onVisitCreated?.(created)
         createdVisitId = created.id
       } else if (isDirty) {
         const updated = await updateVisit.mutateAsync(buildUpdatePayload(draft))
@@ -374,6 +375,7 @@ function ConsultationWorkspaceInner({
     isBusy,
     isDirty,
     isSigned,
+    onVisitCreated,
     patientId,
     queryClient,
     role,

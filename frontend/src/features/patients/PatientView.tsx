@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { AlertCircle, Mic, Pencil, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -15,22 +15,50 @@ import { SummaryCard } from '@/features/patients/SummaryCard'
 import { VisitTimeline } from '@/features/patients/VisitTimeline'
 import { formatSexLabel, formatVisitCount } from '@/features/patients/format'
 import { ApiError } from '@/lib/api'
+import type { WorkspaceRoute } from '@/lib/navigation'
 import { useRole } from '@/lib/role'
 import type { Visit } from '@/types/api'
 
 interface PatientViewProps {
   patientId: string
+  workspace: WorkspaceRoute
+  onWorkspaceChange: (next: WorkspaceRoute, mode?: 'push' | 'replace') => void
   onPatientDeleted?: (deletedId: string) => void
 }
 
-export function PatientView({ patientId, onPatientDeleted }: PatientViewProps) {
+export function PatientView({
+  patientId,
+  workspace,
+  onWorkspaceChange,
+  onPatientDeleted,
+}: PatientViewProps) {
   const { role } = useRole()
-  const [workspace, setWorkspace] = useState<{ visit?: Visit } | null>(null)
+  const [visitOverride, setVisitOverride] = useState<Visit | null>(null)
+  const [createdSessionVisitId, setCreatedSessionVisitId] = useState<string | null>(null)
   const [printingVisit, setPrintingVisit] = useState<Visit | null>(null)
   const [showEditPatient, setShowEditPatient] = useState(false)
   const [showDeletePatient, setShowDeletePatient] = useState(false)
   const patientQuery = usePatient(patientId)
   const deletePatient = useDeletePatient()
+
+  const patient = patientQuery.data
+  const activeVisit =
+    workspace.kind === 'visit' && patient
+      ? (visitOverride?.id === workspace.visitId
+          ? visitOverride
+          : patient.visits.find((item) => item.id === workspace.visitId))
+      : undefined
+
+  const isMissingVisitRoute =
+    workspace.kind === 'visit' && Boolean(patient) && activeVisit === undefined
+  const isWorkspaceOpen =
+    workspace.kind === 'new' || (workspace.kind === 'visit' && activeVisit !== undefined)
+
+  useEffect(() => {
+    if (isMissingVisitRoute) {
+      onWorkspaceChange({ kind: 'timeline' }, 'replace')
+    }
+  }, [isMissingVisitRoute, onWorkspaceChange])
 
   function handlePrintVisit(visit: Visit) {
     flushSync(() => {
@@ -103,7 +131,6 @@ export function PatientView({ patientId, onPatientDeleted }: PatientViewProps) {
     )
   }
 
-  const patient = patientQuery.data
   if (!patient) return null
 
   return (
@@ -129,7 +156,7 @@ export function PatientView({ patientId, onPatientDeleted }: PatientViewProps) {
             </p>
           </div>
 
-          {!workspace ? (
+          {!isWorkspaceOpen ? (
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
@@ -154,7 +181,11 @@ export function PatientView({ patientId, onPatientDeleted }: PatientViewProps) {
               <Button
                 type="button"
                 className="min-h-11 shrink-0"
-                onClick={() => setWorkspace({})}
+                onClick={() => {
+                  setVisitOverride(null)
+                  setCreatedSessionVisitId(null)
+                  onWorkspaceChange({ kind: 'new' }, 'push')
+                }}
               >
                 <Mic data-icon="inline-start" aria-hidden="true" />
                 Record consultation
@@ -163,16 +194,33 @@ export function PatientView({ patientId, onPatientDeleted }: PatientViewProps) {
           ) : null}
         </div>
 
-        {workspace ? (
+        {isWorkspaceOpen ? (
           <ConsultationWorkspace
+            key={
+              workspace.kind === 'new' ||
+              (workspace.kind === 'visit' && createdSessionVisitId === workspace.visitId)
+                ? 'new'
+                : workspace.visitId
+            }
             patientId={patient.id}
-            visit={workspace.visit}
-            onClose={() => setWorkspace(null)}
+            visit={activeVisit}
+            onClose={() => {
+              setVisitOverride(null)
+              setCreatedSessionVisitId(null)
+              onWorkspaceChange({ kind: 'timeline' }, 'push')
+            }}
+            onVisitCreated={(created) => {
+              setVisitOverride(created)
+              setCreatedSessionVisitId(created.id)
+              onWorkspaceChange({ kind: 'visit', visitId: created.id }, 'replace')
+            }}
             onVisitDeleted={() => {
-              if (printingVisit?.id === workspace.visit?.id) {
+              if (printingVisit?.id === activeVisit?.id) {
                 setPrintingVisit(null)
               }
-              setWorkspace(null)
+              setVisitOverride(null)
+              setCreatedSessionVisitId(null)
+              onWorkspaceChange({ kind: 'timeline' }, 'replace')
             }}
           />
         ) : (
@@ -180,8 +228,16 @@ export function PatientView({ patientId, onPatientDeleted }: PatientViewProps) {
             <SummaryCard patientId={patient.id} />
             <VisitTimeline
               visits={patient.visits}
-              onOpenVisit={(visit) => setWorkspace({ visit })}
-              onReopenAndOpenVisit={(reopenedVisit) => setWorkspace({ visit: reopenedVisit })}
+              onOpenVisit={(visit) => {
+                setVisitOverride(visit)
+                setCreatedSessionVisitId(null)
+                onWorkspaceChange({ kind: 'visit', visitId: visit.id }, 'push')
+              }}
+              onReopenAndOpenVisit={(reopenedVisit) => {
+                setVisitOverride(reopenedVisit)
+                setCreatedSessionVisitId(null)
+                onWorkspaceChange({ kind: 'visit', visitId: reopenedVisit.id }, 'push')
+              }}
               onDeleteVisit={(deletedVisitId) => {
                 if (printingVisit?.id === deletedVisitId) {
                   setPrintingVisit(null)

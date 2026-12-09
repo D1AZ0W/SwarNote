@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, AudioLines, Users } from 'lucide-react'
 
@@ -11,33 +11,26 @@ import { PatientSidebar } from '@/features/patients/PatientSidebar'
 import { PatientView } from '@/features/patients/PatientView'
 import { RoleSwitcher } from '@/features/patients/RoleSwitcher'
 import { ApiError } from '@/lib/api'
+import {
+  navigateRoute,
+  readRouteFromUrl,
+  type AppRoute,
+  type WorkspaceRoute,
+} from '@/lib/navigation'
 import type { Patient } from '@/types/api'
-
-function readPatientIdFromUrl(): string | null {
-  const params = new URLSearchParams(window.location.search)
-  const value = params.get('patient')
-  return value && value.trim() ? value : null
-}
-
-function writePatientIdToUrl(patientId: string | null): void {
-  const url = new URL(window.location.href)
-  if (patientId) {
-    if (url.searchParams.get('patient') === patientId) return
-    url.searchParams.set('patient', patientId)
-  } else {
-    if (!url.searchParams.has('patient')) return
-    url.searchParams.delete('patient')
-  }
-  const next = `${url.pathname}${url.search}${url.hash}`
-  window.history.replaceState(null, '', next)
-}
 
 export function App() {
   const queryClient = useQueryClient()
   const patientsQuery = usePatients()
-  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(() =>
-    readPatientIdFromUrl(),
-  )
+  const [route, setRoute] = useState<AppRoute>(() => readRouteFromUrl())
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setRoute(readRouteFromUrl())
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
 
   const patients = patientsQuery.data ?? []
 
@@ -45,35 +38,52 @@ export function App() {
   const effectivePatientId =
     patients.length === 0
       ? null
-      : selectedPatientId && patients.some((patient) => patient.id === selectedPatientId)
-        ? selectedPatientId
+      : route.patientId && patients.some((patient) => patient.id === route.patientId)
+        ? route.patientId
         : patients[0].id
+
+  const effectiveWorkspace = useMemo<WorkspaceRoute>(() => {
+    if (effectivePatientId && route.patientId === effectivePatientId) {
+      return route.workspace
+    }
+    return { kind: 'timeline' }
+  }, [effectivePatientId, route.patientId, route.workspace])
 
   useEffect(() => {
     if (patientsQuery.isLoading || patientsQuery.error) return
-    writePatientIdToUrl(effectivePatientId)
-  }, [effectivePatientId, patientsQuery.isLoading, patientsQuery.error])
+    navigateRoute({ patientId: effectivePatientId, workspace: effectiveWorkspace }, 'replace')
+  }, [effectivePatientId, effectiveWorkspace, patientsQuery.isLoading, patientsQuery.error])
+
+  const go = useCallback((next: AppRoute, mode: 'push' | 'replace' = 'push') => {
+    navigateRoute(next, mode)
+    setRoute(next)
+  }, [])
 
   function handleSelectPatient(patientId: string) {
-    setSelectedPatientId(patientId)
-    writePatientIdToUrl(patientId)
+    go({ patientId, workspace: { kind: 'timeline' } }, 'push')
   }
 
   function handlePatientCreated(patient: Patient) {
     queryClient.setQueryData<Patient[]>(qk.patients, (previous) =>
       previous ? [patient, ...previous.filter((item) => item.id !== patient.id)] : [patient],
     )
-    setSelectedPatientId(patient.id)
-    writePatientIdToUrl(patient.id)
+    go({ patientId: patient.id, workspace: { kind: 'timeline' } }, 'push')
   }
 
   function handlePatientDeleted(deletedId: string) {
     const remaining = patients.filter((item) => item.id !== deletedId)
     queryClient.setQueryData<Patient[]>(qk.patients, remaining)
     const nextId = remaining[0]?.id ?? null
-    setSelectedPatientId(nextId)
-    writePatientIdToUrl(nextId)
+    go({ patientId: nextId, workspace: { kind: 'timeline' } }, 'replace')
   }
+
+  const handleWorkspaceChange = useCallback(
+    (nextWorkspace: WorkspaceRoute, mode: 'push' | 'replace' = 'push') => {
+      if (!effectivePatientId) return
+      go({ patientId: effectivePatientId, workspace: nextWorkspace }, mode)
+    },
+    [effectivePatientId, go],
+  )
 
   const patientsErrorDetail =
     patientsQuery.error instanceof ApiError
@@ -150,6 +160,8 @@ export function App() {
               <PatientView
                 key={effectivePatientId}
                 patientId={effectivePatientId}
+                workspace={effectiveWorkspace}
+                onWorkspaceChange={handleWorkspaceChange}
                 onPatientDeleted={handlePatientDeleted}
               />
             ) : (

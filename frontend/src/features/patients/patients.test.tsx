@@ -642,4 +642,48 @@ describe('SwarNote patient shell and timeline', () => {
     expect(within(workspace).getByText('Draft')).toBeTruthy()
     expect(within(workspace).getByRole('button', { name: /save draft/i })).toBeTruthy()
   })
+
+  it('pushes browser history entries across pages and restores view on popstate', async () => {
+    const user = userEvent.setup()
+    const pushStateSpy = vi.spyOn(window.history, 'pushState')
+
+    renderApp()
+    await screen.findByRole('heading', { name: 'Sita Gurung' })
+    expect(window.location.search).toBe('?patient=pat-sita')
+
+    // Switch patient -> pushes ?patient=pat-ram
+    await user.click(screen.getByRole('button', { name: /Ram Bahadur Thapa/ }))
+    await screen.findByRole('heading', { name: 'Ram Bahadur Thapa' })
+    expect(window.location.search).toBe('?patient=pat-ram')
+    expect(pushStateSpy).toHaveBeenCalledWith(
+      { patientId: 'pat-ram', workspace: { kind: 'timeline' } },
+      '',
+      '/?patient=pat-ram',
+    )
+
+    // Switch back to Sita, open a visit, then open Record consultation -> pushes each view
+    await user.click(screen.getByRole('button', { name: /Sita Gurung/ }))
+    await screen.findByRole('heading', { name: 'Sita Gurung' })
+
+    await user.click(screen.getByRole('button', { name: 'View note' }))
+    await screen.findByRole('heading', { name: 'Consultation review' })
+    expect(window.location.search).toBe('?patient=pat-sita&visit=visit-signed-1')
+
+    await user.click(screen.getByRole('button', { name: 'Close workspace' }))
+    await screen.findByRole('region', { name: 'Visit timeline' })
+    expect(window.location.search).toBe('?patient=pat-sita')
+
+    await user.click(screen.getByRole('button', { name: 'Record consultation' }))
+    await screen.findByRole('heading', { name: 'New consultation' })
+    expect(window.location.search).toBe('?patient=pat-sita&view=new')
+
+    // Simulate browser Back to timeline, then Back to patient-ram
+    window.history.replaceState(null, '', '/?patient=pat-sita')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    expect(await screen.findByRole('region', { name: 'Visit timeline' })).toBeTruthy()
+
+    window.history.replaceState(null, '', '/?patient=pat-ram')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    expect(await screen.findByRole('heading', { name: 'Ram Bahadur Thapa' })).toBeTruthy()
+  })
 })

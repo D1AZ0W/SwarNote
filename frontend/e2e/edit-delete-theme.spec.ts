@@ -76,3 +76,48 @@ test('doctor edits patient, reopens signed visit, and deletes visit & temporary 
 
   await expect(sidebarNav.getByRole('button', { name: /Temp Test Patient/ })).toHaveCount(0)
 })
+
+test('browser back and forward navigate across patients and consultation views', async ({
+  page,
+}) => {
+  await page.goto('/')
+
+  const sidebarNav = page.getByRole('navigation', { name: 'Patients' })
+  await sidebarNav.getByRole('button', { name: /Kamala Adhikari/ }).click()
+  await expect(page.getByRole('heading', { name: 'Kamala Adhikari', level: 1 })).toBeVisible()
+
+  await sidebarNav.getByRole('button', { name: /Ram Bahadur Thapa/ }).click()
+  await expect(page.getByRole('heading', { name: 'Ram Bahadur Thapa', level: 1 })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Record consultation' }).click()
+  await expect(page.getByRole('heading', { name: 'New consultation' })).toBeVisible()
+  expect(page.url()).toContain('view=new')
+
+  // Back -> Ram timeline -> Back -> Kamala timeline
+  await page.goBack()
+  await expect(page.getByRole('region', { name: 'Visit timeline' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Ram Bahadur Thapa', level: 1 })).toBeVisible()
+
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: 'Kamala Adhikari', level: 1 })).toBeVisible()
+
+  // Forward -> Ram timeline -> Forward -> New consultation
+  await page.goForward()
+  await expect(page.getByRole('heading', { name: 'Ram Bahadur Thapa', level: 1 })).toBeVisible()
+
+  await page.goForward()
+  await expect(page.getByRole('heading', { name: 'New consultation' })).toBeVisible()
+
+  // Open an existing visit -> Back -> timeline -> Forward -> Consultation review
+  await sidebarNav.getByRole('button', { name: /Sita Gurung/ }).click()
+  await expect(page.getByRole('region', { name: 'Visit timeline' })).toBeVisible()
+  await page.getByRole('button', { name: 'View note' }).first().click()
+  await expect(page.getByRole('heading', { name: 'Consultation review' })).toBeVisible()
+  expect(page.url()).toContain('visit=')
+
+  await page.goBack()
+  await expect(page.getByRole('region', { name: 'Visit timeline' })).toBeVisible()
+
+  await page.goForward()
+  await expect(page.getByRole('heading', { name: 'Consultation review' })).toBeVisible()
+})
