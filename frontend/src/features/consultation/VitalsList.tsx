@@ -1,4 +1,7 @@
-import { QuoteIcon } from 'lucide-react'
+import { useState } from 'react'
+import { QuoteIcon, Trash2Icon } from 'lucide-react'
+
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -24,6 +27,18 @@ export function VitalsList({
   onSelectSpan,
   readOnly,
 }: VitalsListProps) {
+  const [removeIndex, setRemoveIndex] = useState<number | null>(null)
+  const pendingVital = removeIndex !== null ? vitals[removeIndex] ?? null : null
+
+  const handleConfirmRemove = () => {
+    if (removeIndex === null) return
+    const removed = vitals[removeIndex]
+    if (removed && spansEqual(activeSpan, removed.evidence_span)) {
+      onSelectSpan(null)
+    }
+    onChange(vitals.filter((_, idx) => idx !== removeIndex))
+    setRemoveIndex(null)
+  }
   const handleVitalFieldChange = (index: number, field: 'value' | 'unit', value: string) => {
     const next = vitals.map((item, idx) => (idx === index ? { ...item, [field]: value } : item))
     onChange(next)
@@ -62,19 +77,37 @@ export function VitalsList({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-medium text-foreground">{vital.label}</span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      disabled={!hasSpan}
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        if (hasSpan) onSelectSpan(vital.evidence_span)
-                      }}
-                    >
-                      <QuoteIcon data-icon="inline-start" />
-                      {hasSpan ? 'Show quote' : 'No quote'}
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        disabled={!hasSpan}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          if (hasSpan) onSelectSpan(vital.evidence_span)
+                        }}
+                      >
+                        <QuoteIcon data-icon="inline-start" />
+                        {hasSpan ? 'Show quote' : 'No quote'}
+                      </Button>
+                      {!readOnly ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          aria-label={`Remove ${vital.label}`}
+                          className="text-muted-foreground hover:text-destructive"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            setRemoveIndex(index)
+                          }}
+                        >
+                          <Trash2Icon data-icon="inline-start" />
+                          Remove
+                        </Button>
+                      ) : null}
+                    </div>
                   </div>
 
                   <div
@@ -120,6 +153,22 @@ export function VitalsList({
           </div>
         )}
       </CardContent>
+
+      <ConfirmDialog
+        open={pendingVital !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setRemoveIndex(null)
+        }}
+        title={pendingVital ? `Remove ${pendingVital.label}?` : 'Remove vital?'}
+        description={
+          pendingVital
+            ? `Remove ${pendingVital.label} (${pendingVital.value}${pendingVital.unit ? ` ${pendingVital.unit}` : ''}) from this draft consultation? Save draft to persist the change.`
+            : 'Remove this vital from the draft consultation?'
+        }
+        confirmLabel="Remove vital"
+        variant="destructive"
+        onConfirm={handleConfirmRemove}
+      />
     </Card>
   )
 }

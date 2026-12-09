@@ -8,6 +8,7 @@ import type {
   PatientCreate,
   PatientDetail,
   PatientSummary,
+  PatientUpdate,
   ProcessConsultationInput,
   SignVisitRequest,
   Visit,
@@ -62,6 +63,39 @@ export function useCreatePatient() {
         body: JSON.stringify(payload),
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: qk.patients }),
+  })
+}
+
+export function useUpdatePatient(patientId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (payload: PatientUpdate) =>
+      apiFetch<Patient>(`/api/patients/${patientId}/`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: qk.patients }),
+        queryClient.invalidateQueries({ queryKey: qk.patient(patientId) }),
+      ]),
+  })
+}
+
+export function useDeletePatient() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (patientId: string) =>
+      apiFetch<void>(`/api/patients/${patientId}/`, {
+        method: 'DELETE',
+      }),
+    onSuccess: (_data, deletedPatientId) => {
+      queryClient.removeQueries({ queryKey: qk.patient(deletedPatientId) })
+      queryClient.removeQueries({ queryKey: qk.summary(deletedPatientId) })
+      return queryClient.invalidateQueries({ queryKey: qk.patients })
+    },
   })
 }
 
@@ -130,6 +164,31 @@ export function useSignVisit(visitId: string, patientId: string) {
       apiFetch<Visit>(`/api/visits/${visitId}/sign/`, {
         method: 'POST',
         body: JSON.stringify(payload),
+      }),
+    onSuccess: () => invalidatePatientQueries(queryClient, patientId),
+  })
+}
+
+export function useReopenVisit(visitId: string, patientId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<Visit>(`/api/visits/${visitId}/reopen/`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      }),
+    onSuccess: () => invalidatePatientQueries(queryClient, patientId),
+  })
+}
+
+export function useDeleteVisit(patientId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (visitId: string) =>
+      apiFetch<void>(`/api/visits/${visitId}/`, {
+        method: 'DELETE',
       }),
     onSuccess: () => invalidatePatientQueries(queryClient, patientId),
   })

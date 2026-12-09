@@ -3,8 +3,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangleIcon,
   CheckCircle2Icon,
+  FilePenLineIcon,
   SaveIcon,
   ShieldCheckIcon,
+  Trash2Icon,
   XIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -12,11 +14,14 @@ import { toast } from 'sonner'
 import {
   qk,
   useCreateVisit,
+  useDeleteVisit,
   useDemoSamples,
   useProcessConsultation,
+  useReopenVisit,
   useSignVisit,
   useUpdateVisit,
 } from '@/api/queries'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -53,6 +58,7 @@ export interface ConsultationWorkspaceProps {
   patientId: string
   visit?: Visit
   onClose: () => void
+  onVisitDeleted?: () => void
 }
 
 interface ReviewDraftState {
@@ -198,6 +204,7 @@ function ConsultationWorkspaceInner({
   patientId,
   visit,
   onClose,
+  onVisitDeleted,
 }: ConsultationWorkspaceProps) {
   const { role } = useRole()
   const queryClient = useQueryClient()
@@ -210,12 +217,16 @@ function ConsultationWorkspaceInner({
   const [activeSpan, setActiveSpan] = useState<EvidenceSpan | null>(null)
   const [micDeniedReason, setMicDeniedReason] = useState<string | null>(null)
   const [showAcknowledgeDialog, setShowAcknowledgeDialog] = useState(false)
+  const [showReopenDialog, setShowReopenDialog] = useState(false)
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [isSigningFlow, setIsSigningFlow] = useState(false)
 
   const processConsultation = useProcessConsultation()
   const createVisit = useCreateVisit(patientId)
   const updateVisit = useUpdateVisit(savedVisit?.id ?? '', patientId)
   const signVisit = useSignVisit(savedVisit?.id ?? '', patientId)
+  const reopenVisit = useReopenVisit(savedVisit?.id ?? '', patientId)
+  const deleteVisit = useDeleteVisit(patientId)
 
   const isSigned = savedVisit?.status === 'signed'
   const isBusy =
@@ -223,6 +234,8 @@ function ConsultationWorkspaceInner({
     createVisit.isPending ||
     updateVisit.isPending ||
     signVisit.isPending ||
+    reopenVisit.isPending ||
+    deleteVisit.isPending ||
     isSigningFlow
 
   const syncFromVisit = useCallback((nextVisit: Visit) => {
@@ -385,6 +398,34 @@ function ConsultationWorkspaceInner({
     }
   }, [isBusy, isSigned, role, savedVisit, signVisit, syncFromVisit])
 
+  const handleConfirmReopen = useCallback(async () => {
+    if (!savedVisit || !isSigned || role !== 'doctor' || isBusy) return
+    try {
+      const reopened = await reopenVisit.mutateAsync()
+      syncFromVisit(reopened)
+      setShowReopenDialog(false)
+      toast.success('Signed note reopened as draft.')
+    } catch (error) {
+      toast.error(getErrorDetail(error, 'Could not reopen signed note.'))
+    }
+  }, [isBusy, isSigned, reopenVisit, role, savedVisit, syncFromVisit])
+
+  const handleConfirmDelete = useCallback(async () => {
+    if (!savedVisit || (isSigned && role !== 'doctor') || isBusy) return
+    try {
+      await deleteVisit.mutateAsync(savedVisit.id)
+      setShowDeleteDialog(false)
+      toast.success('Visit deleted.')
+      if (onVisitDeleted) {
+        onVisitDeleted()
+      } else {
+        onClose()
+      }
+    } catch (error) {
+      toast.error(getErrorDetail(error, 'Could not delete visit.'))
+    }
+  }, [deleteVisit, isBusy, isSigned, onClose, onVisitDeleted, role, savedVisit])
+
   const flaggedMedications = draft
     ? draft.medications.filter((med) => med.needs_verification && !med.verified_by_clinician)
     : []
@@ -458,6 +499,34 @@ function ConsultationWorkspaceInner({
                 </Button>
               ) : null}
             </>
+          ) : null}
+
+          {isSigned && role === 'doctor' ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              disabled={isBusy}
+              onClick={() => setShowReopenDialog(true)}
+              className="min-h-11 transition-transform duration-150 ease-out active:scale-[0.97]"
+            >
+              <FilePenLineIcon data-icon="inline-start" />
+              Reopen to edit
+            </Button>
+          ) : null}
+
+          {savedVisit && (!isSigned || role === 'doctor') ? (
+            <Button
+              type="button"
+              variant="destructive"
+              size="lg"
+              disabled={isBusy}
+              onClick={() => setShowDeleteDialog(true)}
+              className="min-h-11 transition-transform duration-150 ease-out active:scale-[0.97]"
+            >
+              <Trash2Icon data-icon="inline-start" />
+              Delete visit
+            </Button>
           ) : null}
 
           <Button
@@ -552,6 +621,31 @@ function ConsultationWorkspaceInner({
         flaggedMedications={flaggedMedications}
         isSubmitting={isBusy}
         onConfirmAcknowledge={() => void handleAcknowledgeSign()}
+      />
+
+      <ConfirmDialog
+        open={showReopenDialog}
+        onOpenChange={setShowReopenDialog}
+        title="Reopen signed note for editing?"
+        description="This returns the signed note to draft status and clears its signature record so you can edit and re-sign it."
+        confirmLabel={reopenVisit.isPending ? 'Reopening...' : 'Reopen note'}
+        isPending={reopenVisit.isPending}
+        onConfirm={() => void handleConfirmReopen()}
+      />
+
+      <ConfirmDialog
+        open={showDeleteDialog}
+        onOpenChange={setShowDeleteDialog}
+        title={isSigned ? 'Delete signed visit?' : 'Delete draft visit?'}
+        description={
+          isSigned
+            ? 'This permanently deletes this signed clinical note, including its SOAP note, vitals, and medications. This action cannot be undone.'
+            : 'This permanently deletes this draft visit, including its SOAP note, vitals, and medications. This action cannot be undone.'
+        }
+        confirmLabel={deleteVisit.isPending ? 'Deleting...' : 'Delete visit'}
+        variant="destructive"
+        isPending={deleteVisit.isPending}
+        onConfirm={() => void handleConfirmDelete()}
       />
     </section>
   )

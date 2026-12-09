@@ -1,33 +1,61 @@
 import { useState } from 'react'
 import { flushSync } from 'react-dom'
-import { AlertCircle, Mic } from 'lucide-react'
+import { AlertCircle, Mic, Pencil, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
 
-import { usePatient } from '@/api/queries'
+import { useDeletePatient, usePatient } from '@/api/queries'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ConsultationWorkspace } from '@/features/consultation/ConsultationWorkspace'
+import { EditPatientDialog } from '@/features/patients/EditPatientDialog'
 import { PrintableVisit } from '@/features/patients/PrintableVisit'
 import { SummaryCard } from '@/features/patients/SummaryCard'
 import { VisitTimeline } from '@/features/patients/VisitTimeline'
 import { formatSexLabel, formatVisitCount } from '@/features/patients/format'
 import { ApiError } from '@/lib/api'
+import { useRole } from '@/lib/role'
 import type { Visit } from '@/types/api'
 
 interface PatientViewProps {
   patientId: string
+  onPatientDeleted?: (deletedId: string) => void
 }
 
-export function PatientView({ patientId }: PatientViewProps) {
+export function PatientView({ patientId, onPatientDeleted }: PatientViewProps) {
+  const { role } = useRole()
   const [workspace, setWorkspace] = useState<{ visit?: Visit } | null>(null)
   const [printingVisit, setPrintingVisit] = useState<Visit | null>(null)
+  const [showEditPatient, setShowEditPatient] = useState(false)
+  const [showDeletePatient, setShowDeletePatient] = useState(false)
   const patientQuery = usePatient(patientId)
+  const deletePatient = useDeletePatient()
 
   function handlePrintVisit(visit: Visit) {
     flushSync(() => {
       setPrintingVisit(visit)
     })
     window.print()
+  }
+
+  async function handleConfirmDeletePatient() {
+    if (!patientQuery.data) return
+    const target = patientQuery.data
+    try {
+      await deletePatient.mutateAsync(target.id)
+      setShowDeletePatient(false)
+      toast.success(`Deleted ${target.full_name}`)
+      onPatientDeleted?.(target.id)
+    } catch (err) {
+      const detail =
+        err instanceof ApiError
+          ? err.detail
+          : err instanceof Error
+            ? err.message
+            : 'Could not delete patient.'
+      toast.error(detail)
+    }
   }
 
   if (patientQuery.isLoading) {
@@ -102,14 +130,36 @@ export function PatientView({ patientId }: PatientViewProps) {
           </div>
 
           {!workspace ? (
-            <Button
-              type="button"
-              className="min-h-11 shrink-0"
-              onClick={() => setWorkspace({})}
-            >
-              <Mic data-icon="inline-start" aria-hidden="true" />
-              Record consultation
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 shrink-0"
+                onClick={() => setShowEditPatient(true)}
+              >
+                <Pencil data-icon="inline-start" aria-hidden="true" />
+                Edit patient
+              </Button>
+              {role === 'doctor' ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="min-h-11 shrink-0"
+                  onClick={() => setShowDeletePatient(true)}
+                >
+                  <Trash2 data-icon="inline-start" aria-hidden="true" />
+                  Delete patient
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                className="min-h-11 shrink-0"
+                onClick={() => setWorkspace({})}
+              >
+                <Mic data-icon="inline-start" aria-hidden="true" />
+                Record consultation
+              </Button>
+            </div>
           ) : null}
         </div>
 
@@ -118,6 +168,12 @@ export function PatientView({ patientId }: PatientViewProps) {
             patientId={patient.id}
             visit={workspace.visit}
             onClose={() => setWorkspace(null)}
+            onVisitDeleted={() => {
+              if (printingVisit?.id === workspace.visit?.id) {
+                setPrintingVisit(null)
+              }
+              setWorkspace(null)
+            }}
           />
         ) : (
           <>
@@ -125,11 +181,34 @@ export function PatientView({ patientId }: PatientViewProps) {
             <VisitTimeline
               visits={patient.visits}
               onOpenVisit={(visit) => setWorkspace({ visit })}
+              onReopenAndOpenVisit={(reopenedVisit) => setWorkspace({ visit: reopenedVisit })}
+              onDeleteVisit={(deletedVisitId) => {
+                if (printingVisit?.id === deletedVisitId) {
+                  setPrintingVisit(null)
+                }
+              }}
               onPrintVisit={handlePrintVisit}
             />
           </>
         )}
       </div>
+
+      <EditPatientDialog
+        open={showEditPatient}
+        onOpenChange={setShowEditPatient}
+        patient={patient}
+      />
+
+      <ConfirmDialog
+        open={showDeletePatient}
+        onOpenChange={setShowDeletePatient}
+        title={`Delete ${patient.full_name}?`}
+        description={`This permanently deletes ${patient.full_name} and ${formatVisitCount(patient.visits.length)}, including all SOAP notes, vitals, and medications. This action cannot be undone.`}
+        confirmLabel={deletePatient.isPending ? 'Deleting patient...' : 'Delete patient'}
+        variant="destructive"
+        isPending={deletePatient.isPending}
+        onConfirm={() => void handleConfirmDeletePatient()}
+      />
 
       <PrintableVisit patient={patient} visit={printingVisit} />
     </>

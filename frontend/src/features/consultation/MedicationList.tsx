@@ -1,4 +1,7 @@
-import { AlertTriangleIcon, CheckCircle2Icon, QuoteIcon } from 'lucide-react'
+import { useState } from 'react'
+import { AlertTriangleIcon, CheckCircle2Icon, QuoteIcon, Trash2Icon } from 'lucide-react'
+
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -29,6 +32,18 @@ export function MedicationList({
   isSigned,
 }: MedicationListProps) {
   const medsReadOnly = isSigned || role === 'nurse'
+  const [removeIndex, setRemoveIndex] = useState<number | null>(null)
+  const pendingMedication = removeIndex !== null ? medications[removeIndex] ?? null : null
+
+  const handleConfirmRemove = () => {
+    if (removeIndex === null) return
+    const removed = medications[removeIndex]
+    if (removed && spansEqual(activeSpan, removed.evidence_span)) {
+      onSelectSpan(null)
+    }
+    onChange(medications.filter((_, idx) => idx !== removeIndex))
+    setRemoveIndex(null)
+  }
 
   const handleFieldChange = (
     index: number,
@@ -116,19 +131,37 @@ export function MedicationList({
                     ) : null}
                   </div>
 
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    disabled={!hasSpan}
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      if (hasSpan) onSelectSpan(med.evidence_span)
-                    }}
-                  >
-                    <QuoteIcon data-icon="inline-start" />
-                    {hasSpan ? 'Show quote' : 'No quote'}
-                  </Button>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      disabled={!hasSpan}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        if (hasSpan) onSelectSpan(med.evidence_span)
+                      }}
+                    >
+                      <QuoteIcon data-icon="inline-start" />
+                      {hasSpan ? 'Show quote' : 'No quote'}
+                    </Button>
+                    {!medsReadOnly ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        aria-label={`Remove ${med.name}`}
+                        className="text-muted-foreground hover:text-destructive"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          setRemoveIndex(index)
+                        }}
+                      >
+                        <Trash2Icon data-icon="inline-start" />
+                        Remove
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
 
                 <div
@@ -200,6 +233,22 @@ export function MedicationList({
           })
         )}
       </CardContent>
+
+      <ConfirmDialog
+        open={pendingMedication !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setRemoveIndex(null)
+        }}
+        title={pendingMedication ? `Remove ${pendingMedication.name}?` : 'Remove medication?'}
+        description={
+          pendingMedication
+            ? `Remove ${pendingMedication.name} from this draft consultation? Save draft to persist the change.`
+            : 'Remove this medication from the draft consultation?'
+        }
+        confirmLabel="Remove medication"
+        variant="destructive"
+        onConfirm={handleConfirmRemove}
+      />
     </Card>
   )
 }
