@@ -75,7 +75,7 @@ Open `http://localhost:5173`. Vite proxies `/api/*` requests to `http://localhos
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated frontend origins allowed by CORS. |
 | `SWARNOTE_AI_PROVIDER` | `mock` | Active extraction provider: `mock`, `gemini`, or `whisper-llm`. |
 | `GEMINI_API_KEY` | _(empty)_ | Google Gemini API key (required for `gemini` and `whisper-llm`). |
-| `GEMINI_MODEL` | `gemini-4-hydrogen` | Gemini model ID for extraction and history summaries. |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model ID for extraction and history summaries. |
 | `WHISPER_MODEL` | `large-v3` | `faster-whisper` model size used by `whisper-llm`. |
 
 ### Frontend (`frontend/.env`, optional)
@@ -110,14 +110,14 @@ Playwright starts both the Django backend (migrated and seeded with `SWARNOTE_AI
 
 ## Pipeline Benchmark
 
-Evaluates `gemini-flash` (native multimodal audio) against `whisper-llm` (`faster-whisper large-v3` + Gemini text extraction) on synthetic Nepali–English clinic recordings via [`eval/benchmark.ipynb`](eval/benchmark.ipynb). See [`eval/README.md`](eval/README.md) for recording and run instructions.
+Evaluated on **10 recorded synthetic Nepali–English clinic clips** (11–22.5 s each, covering vitals, complete regimens, and missing-dosage edge cases) on a **Google Colab Pro T4 GPU** via [`eval/benchmark.ipynb`](eval/benchmark.ipynb) (`SWARNOTE_INTER_CLIP_SLEEP_S=2.0`, outside clip timing). See [`eval/README.md`](eval/README.md) for scripts and ground-truth labels.
 
-| Pipeline | Schema Pass (1st Try) | Schema Pass (After Repair) | Medication Field Exact Match | Vital Value Match | Nepali–English Term Recall | Latency p50 / p95 (ms) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `gemini-flash` | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
-| `whisper-llm` | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
+| Pipeline | Schema Pass (1st Try / After Repair) | Med Field Exact Match | Vital Value Match | Nepali–English Term Recall | Latency p50 / p95 (ms) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **`gemini-flash` (`gemini-3.5-flash-lite`)** | **100.0% / 100.0%** | **80.4% (45/56)** | **100.0% (21/21)** | **84.3% (91/108)** | **2480 / 19882** |
+| `whisper-llm` (`large-v3` + `gemini-3.5-flash-lite`) | 100.0% / 100.0% | 62.5% (35/56) | 76.2% (16/21) | 55.6% (60/108) | 4405 / 6026 |
 
-_(Populate this table after running `eval/benchmark.ipynb` on Colab Pro with the recorded clip set.)_
+**Production winner: `gemini-flash` (`gemini-3.5-flash-lite`).** Direct multimodal audio extraction beats `faster-whisper large-v3 → LLM` on every clinical accuracy metric (+28.7 pts Nepali–English term recall, +23.8 pts vital value match, +17.9 pts medication field exact match) and cuts median latency nearly in half (`2.48 s` vs `4.41 s`) without hosting a GPU worker. The `19.9 s` p95 reflects a single tail outlier (`33.8 s` on the longest code-switched clip), which is bounded in production by the 25 s timeout (`504 AI_PROVIDER_TIMEOUT`) and single-attempt `HttpRetryOptions(attempts=1)`.
 
 ## Documentation
 
