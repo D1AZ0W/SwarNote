@@ -25,7 +25,7 @@ SAMPLES: dict[str, DemoSample] = {
             "3-day fever and dry cough with temperature, BP, Azithromycin, "
             "and an incomplete Paracetamol order."
         ),
-        duration_sec=13.5,
+        duration_sec=15.1,
         audio_filename="acute-febrile.webm",
     ),
     "gastritis-followup": DemoSample(
@@ -35,7 +35,7 @@ SAMPLES: dict[str, DemoSample] = {
             "Two-week epigastric pain and acidity with BP, pulse, and a complete "
             "Pantoprazole regimen."
         ),
-        duration_sec=16.0,
+        duration_sec=18.7,
         audio_filename="gastritis-followup.webm",
     ),
     "incomplete-prescription": DemoSample(
@@ -45,7 +45,7 @@ SAMPLES: dict[str, DemoSample] = {
             "Pediatric cough and mild fever with two medications missing dosage "
             "details for safety verification."
         ),
-        duration_sec=12.0,
+        duration_sec=11.3,
         audio_filename="incomplete-prescription.webm",
     ),
 }

@@ -1,0 +1,187 @@
+[
+  {
+    "clip": "acute-febrile.webm",
+    "raw_text": "Patient lai 3 din dekhi fever ra dry cough cha. Temperature 101.4 F, BP 130/85 mmHg cha. Azithromycin 500mg OD for 3 days ra Paracetamol dine.",
+    "medications": [
+      {
+        "name": "Azithromycin",
+        "dose": "500mg",
+        "frequency": "OD",
+        "duration": "3 days"
+      },
+      {
+        "name": "Paracetamol",
+        "dose": null,
+        "frequency": null,
+        "duration": null
+      }
+    ],
+    "vitals": [
+      { "type": "temperature", "value": "101.4" },
+      { "type": "blood_pressure", "value": "130/85" }
+    ]
+  },
+  {
+    "clip": "gastritis-followup.webm",
+    "raw_text": "Patient lai 2 hapta dekhi pet dukhne ra acidity cha, khana khaye pachi badhi huncha. BP 118/76 mmHg, pulse 82. Pantoprazole 40mg OD before breakfast for 14 days, ani spicy khana nakhane.",
+    "medications": [
+      {
+        "name": "Pantoprazole",
+        "dose": "40mg",
+        "frequency": "OD before breakfast",
+        "duration": "14 days"
+      }
+    ],
+    "vitals": [
+      { "type": "blood_pressure", "value": "118/76" },
+      { "type": "pulse", "value": "82" }
+    ]
+  },
+  {
+    "clip": "incomplete-prescription.webm",
+    "raw_text": "Bachha lai hijo dekhi khoki ra halka jwaro cha. Temperature 100.2 F, SpO2 97 percent. Amoxicillin dine, ra cough syrup 5ml TDS.",
+    "medications": [
+      {
+        "name": "Amoxicillin",
+        "dose": null,
+        "frequency": null,
+        "duration": null
+      },
+      {
+        "name": "Cough syrup",
+        "dose": "5ml",
+        "frequency": "TDS",
+        "duration": null
+      }
+    ],
+    "vitals": [
+      { "type": "temperature", "value": "100.2" },
+      { "type": "spo2", "value": "97" }
+    ]
+  },
+  {
+    "clip": "hypertension-followup.webm",
+    "raw_text": "Patient lai hypertension ko follow-up cha, halka tauko dukhne ra ringata lagcha. BP 146/92 mmHg, pulse 78 cha. Amlodipine 5mg OD for 30 days regular khane.",
+    "medications": [
+      {
+        "name": "Amlodipine",
+        "dose": "5mg",
+        "frequency": "OD",
+        "duration": "30 days"
+      }
+    ],
+    "vitals": [
+      { "type": "blood_pressure", "value": "146/92" },
+      { "type": "pulse", "value": "78" }
+    ]
+  },
+  {
+    "clip": "diabetes-review.webm",
+    "raw_text": "Patient lai diabetes ko review cha, ausadhi thik sanga khairakhnu bhako cha. BP 126/80 mmHg, pulse 76. Metformin 500mg BD after meal for 30 days continue garne.",
+    "medications": [
+      {
+        "name": "Metformin",
+        "dose": "500mg",
+        "frequency": "BD after meal",
+        "duration": "30 days"
+      }
+    ],
+    "vitals": [
+      { "type": "blood_pressure", "value": "126/80" },
+      { "type": "pulse", "value": "76" }
+    ]
+  },
+  {
+    "clip": "acute-gastroenteritis.webm",
+    "raw_text": "Patient lai hijo dekhi pakhala ra banta bhairako cha, halka jwaro pani cha. Temperature 99.8 F, pulse 94. ORS dine, ra Ondansetron 4mg BD khane.",
+    "medications": [
+      {
+        "name": "ORS",
+        "dose": null,
+        "frequency": null,
+        "duration": null
+      },
+      {
+        "name": "Ondansetron",
+        "dose": "4mg",
+        "frequency": "BD",
+        "duration": null
+      }
+    ],
+    "vitals": [
+      { "type": "temperature", "value": "99.8" },
+      { "type": "pulse", "value": "94" }
+    ]
+  },
+  {
+    "clip": "allergic-rhinitis.webm",
+    "raw_text": "Patient lai paanch din dekhi khoki ra ghati dukhne cha, halka allergy jasto cha. Temperature 98.6 F, SpO2 98 percent. Cetirizine 10mg OD for 5 days khane.",
+    "medications": [
+      {
+        "name": "Cetirizine",
+        "dose": "10mg",
+        "frequency": "OD",
+        "duration": "5 days"
+      }
+    ],
+    "vitals": [
+      { "type": "temperature", "value": "98.6" },
+      { "type": "spo2", "value": "98" }
+    ]
+  },
+  {
+    "clip": "pediatric-fever-followup.webm",
+    "raw_text": "Bachha lai tin din dekhi jwaro cha, ahile ali kam bhako cha. Temperature 100.8 F, SpO2 98 percent. Paracetamol 250mg TDS for 3 days dine.",
+    "medications": [
+      {
+        "name": "Paracetamol",
+        "dose": "250mg",
+        "frequency": "TDS",
+        "duration": "3 days"
+      }
+    ],
+    "vitals": [
+      { "type": "temperature", "value": "100.8" },
+      { "type": "spo2", "value": "98" }
+    ]
+  },
+  {
+    "clip": "headache-sos.webm",
+    "raw_text": "Patient lai dui hapta dekhi tauko dukhne ra acidity cha. BP 120/78 mmHg, pulse 74. Ibuprofen 400mg SOS khane, ra Omeprazole 20mg OD for 7 days dine.",
+    "medications": [
+      {
+        "name": "Ibuprofen",
+        "dose": "400mg",
+        "frequency": "SOS",
+        "duration": null
+      },
+      {
+        "name": "Omeprazole",
+        "dose": "20mg",
+        "frequency": "OD",
+        "duration": "7 days"
+      }
+    ],
+    "vitals": [
+      { "type": "blood_pressure", "value": "120/78" },
+      { "type": "pulse", "value": "74" }
+    ]
+  },
+  {
+    "clip": "chest-dyspnea-codeswitch.webm",
+    "raw_text": "Patient lai dui din dekhi chati dukhne, ringata ra swas ferna garo bhako cha, dry cough pani cha. Temperature 100.6 F, BP 138/88 mmHg, SpO2 95 percent. Infection ko lagi Azithromycin 500mg OD dine.",
+    "medications": [
+      {
+        "name": "Azithromycin",
+        "dose": "500mg",
+        "frequency": "OD",
+        "duration": null
+      }
+    ],
+    "vitals": [
+      { "type": "temperature", "value": "100.6" },
+      { "type": "blood_pressure", "value": "138/88" },
+      { "type": "spo2", "value": "95" }
+    ]
+  }
+]

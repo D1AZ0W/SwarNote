@@ -198,7 +198,8 @@ def test_throttle_burst_429(settings):
     assert third.json()["code"] == "RATE_LIMIT_EXCEEDED"
 
 
-def test_samples_list_audio_url_null_when_unrecorded():
+def test_samples_list_audio_url_null_when_unrecorded(monkeypatch, tmp_path):
+    monkeypatch.setattr("consultations.samples.SAMPLE_AUDIO_DIR", tmp_path)
     client = APIClient()
     list_resp = client.get("/api/demo/samples/")
 
@@ -329,7 +330,8 @@ def test_process_non_object_json_returns_400_missing_input():
     assert response.json()["code"] == "MISSING_AUDIO_INPUT"
 
 
-def test_process_sample_unrecorded_gemini_without_key_uses_fixture(settings):
+def test_process_sample_unrecorded_gemini_without_key_uses_fixture(settings, monkeypatch, tmp_path):
+    monkeypatch.setattr("consultations.samples.SAMPLE_AUDIO_DIR", tmp_path)
     settings.SWARNOTE_AI_PROVIDER = "gemini"
     settings.GEMINI_API_KEY = ""
 

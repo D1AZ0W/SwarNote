@@ -199,11 +199,19 @@ def test_fixtures_validate_and_slice():
             span = med.evidence_span
             assert raw_text[span.start_char : span.end_char] == span.quote
 
-        assert sample_audio_path(sample_id) is None
+        audio_path = sample_audio_path(sample_id)
+        assert audio_path is not None
+        assert audio_path.read_bytes()[:4] == b"\x1a\x45\xdf\xa3"
 
     incomplete = AIExtraction.model_validate(load_fixture("incomplete-prescription"))
     assert len(incomplete.medications) == 2
     assert all(med.needs_verification is False for med in incomplete.medications)
+
+
+def test_sample_audio_path_none_when_unrecorded(monkeypatch, tmp_path):
+    monkeypatch.setattr("consultations.samples.SAMPLE_AUDIO_DIR", tmp_path)
+    for sample_id in SAMPLES:
+        assert sample_audio_path(sample_id) is None
 
 
 def test_mock_returns_responses_in_order():
