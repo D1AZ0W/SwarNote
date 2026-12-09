@@ -78,6 +78,7 @@ def test_gemini_process_audio_normalizes_mime_and_passes_repair_errors():
     assert result["soap"] == fixture["soap"]
     call = client.interactions.calls[0]
     assert call["store"] is False
+    assert call["generation_config"] == {"thinking_level": "low"}
     assert call["response_format"]["mime_type"] == "application/json"
     assert call["input"][1]["mime_type"] == "audio/wav"
     assert "soap missing" in call["input"][0]["text"]
@@ -182,6 +183,9 @@ def test_factory_builds_gemini_and_whisper_providers(settings):
         assert isinstance(gemini_provider, GeminiConsultationProvider)
         assert gemini_provider.model == DEFAULT_GEMINI_MODEL
         mock_client.assert_called_once()
+        http_options = mock_client.call_args.kwargs["http_options"]
+        assert http_options.timeout == 25000
+        assert http_options.retry_options.attempts == 1
 
     settings.SWARNOTE_AI_PROVIDER = "whisper-llm"
     settings.GEMINI_MODEL = "gemini-3.5-flash-lite"

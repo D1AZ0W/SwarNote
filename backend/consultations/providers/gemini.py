@@ -77,7 +77,10 @@ class GeminiConsultationProvider:
         self.timeout_s = timeout_s
         self._client = client or genai.Client(
             api_key=api_key,
-            http_options=genai_types.HttpOptions(timeout=int(timeout_s * 1000)),
+            http_options=genai_types.HttpOptions(
+                timeout=int(timeout_s * 1000),
+                retry_options=genai_types.HttpRetryOptions(attempts=1),
+            ),
         )
 
     def _call_interactions(
@@ -90,6 +93,7 @@ class GeminiConsultationProvider:
             interaction = self._client.interactions.create(
                 model=self.model,
                 input=input_payload,
+                generation_config={"thinking_level": "low"},
                 response_format={
                     "type": "text",
                     "mime_type": "application/json",
