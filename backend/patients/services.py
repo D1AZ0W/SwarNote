@@ -16,7 +16,12 @@ from consultations.schemas import (
     Vital as VitalSchema,
 )
 from consultations.spans import repair_extraction_spans, repair_span
-from core.exceptions import RolePermissionDenied, UnverifiedMedications, VisitAlreadySigned
+from core.exceptions import (
+    RolePermissionDenied,
+    UnverifiedMedications,
+    VisitAlreadySigned,
+    VisitNotSigned,
+)
 from core.roles import Role
 from patients.models import (
     Medication,
@@ -90,6 +95,22 @@ def _create_medications(visit: Visit, medications: list[MedicationSchema]) -> No
             for m in medications
         ]
     )
+
+
+@transaction.atomic
+def update_patient(patient: Patient, data: dict[str, Any]) -> Patient:
+    for field, value in data.items():
+        setattr(patient, field, value)
+    patient.save()
+    return patient
+
+
+@transaction.atomic
+def delete_patient(patient: Patient, role: Role) -> None:
+    if role != "doctor":
+        raise RolePermissionDenied("Only doctors can delete patient records.")
+    locked_patient = Patient.objects.select_for_update().get(pk=patient.pk)
+    locked_patient.delete()
 
 
 @transaction.atomic
@@ -238,6 +259,39 @@ def sign_visit(visit: Visit, role: Role, acknowledge_warnings: bool = False) -> 
     locked_visit.save(update_fields=["status", "signed_by_role", "signed_at", "updated_at"])
     locked_visit.patient.save(update_fields=["updated_at"])
     return _load_visit_with_relations(locked_visit.pk)
+
+
+@transaction.atomic
+def reopen_visit(visit: Visit, role: Role) -> Visit:
+    if role != "doctor":
+        raise RolePermissionDenied("Only doctors can reopen signed visits.")
+
+    # Avoid select_related("soap_note") on FOR UPDATE (PostgreSQL rejects outer-join locks).
+    locked_visit = Visit.objects.select_for_update().select_related("patient").get(pk=visit.pk)
+    if locked_visit.status != VisitStatusChoices.SIGNED:
+        raise VisitNotSigned()
+
+    locked_visit.status = VisitStatusChoices.DRAFT
+    locked_visit.signed_by_role = None
+    locked_visit.signed_at = None
+    locked_visit.save(update_fields=["status", "signed_by_role", "signed_at", "updated_at"])
+    locked_visit.patient.save(update_fields=["updated_at"])
+    return _load_visit_with_relations(locked_visit.pk)
+
+
+@transaction.atomic
+def delete_visit(visit: Visit, role: Role) -> None:
+    locked_visit = Visit.objects.select_for_update().select_related("patient").get(pk=visit.pk)
+    if locked_visit.status == VisitStatusChoices.SIGNED and role != "doctor":
+        raise RolePermissionDenied("Nurses cannot delete signed visits.")
+
+    patient_id = locked_visit.patient_id
+    locked_visit.delete()
+    Patient.objects.filter(pk=patient_id).update(
+        cached_summary=None,
+        summary_generated_at=None,
+        updated_at=timezone.now(),
+    )
 
 
 def _visit_to_summary_dict(visit: Visit) -> dict[str, Any]:
