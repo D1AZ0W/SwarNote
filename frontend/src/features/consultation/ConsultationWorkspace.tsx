@@ -26,7 +26,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
-import { ApiError, apiFetch } from '@/lib/api'
+import { ApiError, apiClient } from '@/lib/api'
 import { useRole } from '@/lib/role'
 import type {
   ConsultationExtraction,
@@ -343,10 +343,11 @@ export function ConsultationWorkspace({
       let signed: Visit
       if (createdVisitId) {
         // useSignVisit still holds the empty id from before this render, so post directly and invalidate.
-        signed = await apiFetch<Visit>(`/api/visits/${createdVisitId}/sign/`, {
-          method: 'POST',
-          body: JSON.stringify({ acknowledge_warnings: false }),
-        })
+        signed = (
+          await apiClient.post<Visit>(`/api/visits/${createdVisitId}/sign/`, {
+            acknowledge_warnings: false,
+          })
+        ).data
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: qk.patients }),
           queryClient.invalidateQueries({ queryKey: qk.patient(patientId) }),

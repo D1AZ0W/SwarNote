@@ -1,13 +1,73 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import axios, { AxiosError, type AxiosAdapter } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Toaster } from '@/components/ui/sonner'
+import { apiClient } from '@/lib/api'
 import { RoleProvider, setCurrentRole } from '@/lib/role'
 import type { ConsultationExtraction, DemoSample, Role, Visit } from '@/types/api'
 
 import { ConsultationWorkspace } from './ConsultationWorkspace'
+
+function createResponseAdapter(
+  mockFn: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
+): AxiosAdapter {
+  return async (config) => {
+    const url = axios.getUri({ url: config.url, params: config.params })
+    const headers = new Headers()
+    Object.entries(config.headers ?? {}).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== false && typeof value !== 'object') {
+        headers.set(key, String(value))
+      }
+    })
+    const res = await mockFn(url, {
+      method: (config.method ?? 'GET').toUpperCase(),
+      headers,
+      body: config.data as BodyInit | undefined,
+    })
+
+    const resHeaders: Record<string, string> = {}
+    res.headers.forEach((value, key) => {
+      resHeaders[key] = value
+    })
+
+    let data: unknown = null
+    if (res.status !== 204) {
+      if (config.responseType === 'blob') {
+        data = await res.blob()
+      } else {
+        const text = await res.text()
+        try {
+          data = text ? JSON.parse(text) : null
+        } catch {
+          data = text
+        }
+      }
+    }
+
+    const axiosResponse = {
+      data,
+      status: res.status,
+      statusText: res.statusText,
+      headers: resHeaders,
+      config,
+    }
+
+    if (!res.ok) {
+      throw new AxiosError(
+        res.statusText || 'Request failed',
+        undefined,
+        config,
+        undefined,
+        axiosResponse,
+      )
+    }
+
+    return axiosResponse
+  }
+}
 
 const RAW_TEXT =
   'Patient lai 3 din dekhi fever ra dry cough cha. Temperature 101.4 F, BP 130/85 mmHg cha. Azithromycin 500mg OD for 3 days ra Paracetamol dine.'
@@ -191,15 +251,18 @@ function renderWorkspace(options?: { role?: Role; visit?: Visit; onClose?: () =>
 
 describe('ConsultationWorkspace', () => {
   const fetchMock = vi.fn<typeof fetch>()
+  let originalAdapter: typeof apiClient.defaults.adapter
 
   beforeEach(() => {
     window.localStorage.clear()
     fetchMock.mockReset()
-    vi.stubGlobal('fetch', fetchMock)
+    originalAdapter = apiClient.defaults.adapter
+    apiClient.defaults.adapter = createResponseAdapter(fetchMock)
   })
 
   afterEach(() => {
     cleanup()
+    apiClient.defaults.adapter = originalAdapter
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
   })

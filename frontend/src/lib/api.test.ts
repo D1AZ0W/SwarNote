@@ -1,9 +1,10 @@
 import { createElement } from 'react'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import axios, { AxiosError, type AxiosAdapter } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError, apiFetch } from '@/lib/api'
+import { ApiError, apiClient, apiFetch } from '@/lib/api'
 import { getCurrentRole, RoleProvider, setCurrentRole, useRole } from '@/lib/role'
 
 function jsonResponse(body: unknown, status = 200) {
@@ -27,25 +28,87 @@ function RoleHarness() {
   )
 }
 
-describe('apiFetch', () => {
+function createResponseAdapter(
+  mockFn: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
+): AxiosAdapter {
+  return async (config) => {
+    const url = axios.getUri({ url: config.url, params: config.params })
+    const headers = new Headers()
+    Object.entries(config.headers ?? {}).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== false && typeof value !== 'object') {
+        headers.set(key, String(value))
+      }
+    })
+    const res = await mockFn(url, {
+      method: (config.method ?? 'GET').toUpperCase(),
+      headers,
+      body: config.data as BodyInit | undefined,
+    })
+
+    const resHeaders: Record<string, string> = {}
+    res.headers.forEach((value, key) => {
+      resHeaders[key] = value
+    })
+
+    let data: unknown = null
+    if (res.status !== 204) {
+      if (config.responseType === 'blob') {
+        data = await res.blob()
+      } else {
+        const text = await res.text()
+        try {
+          data = text ? JSON.parse(text) : null
+        } catch {
+          data = text
+        }
+      }
+    }
+
+    const axiosResponse = {
+      data,
+      status: res.status,
+      statusText: res.statusText,
+      headers: resHeaders,
+      config,
+    }
+
+    if (!res.ok) {
+      throw new AxiosError(
+        res.statusText || 'Request failed',
+        undefined,
+        config,
+        undefined,
+        axiosResponse,
+      )
+    }
+
+    return axiosResponse
+  }
+}
+
+describe('apiClient and apiFetch', () => {
   const fetchMock = vi.fn<typeof fetch>()
+  let originalAdapter: typeof apiClient.defaults.adapter
 
   beforeEach(() => {
     window.localStorage.clear()
     fetchMock.mockReset()
-    vi.stubGlobal('fetch', fetchMock)
+    originalAdapter = apiClient.defaults.adapter
+    apiClient.defaults.adapter = createResponseAdapter(fetchMock)
   })
 
   afterEach(() => {
     cleanup()
-    vi.unstubAllGlobals()
+    apiClient.defaults.adapter = originalAdapter
+    vi.restoreAllMocks()
   })
 
   it('sends role header from store', async () => {
     setCurrentRole('nurse')
     fetchMock.mockResolvedValueOnce(jsonResponse([]))
 
-    await apiFetch('/api/patients/')
+    const res = await apiClient.get('/api/patients/')
+    expect(res.data).toEqual([])
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const [url, init] = fetchMock.mock.calls[0]
@@ -76,10 +139,7 @@ describe('apiFetch', () => {
 
     let caught: unknown
     try {
-      await apiFetch('/api/visits/123/', {
-        method: 'PATCH',
-        body: JSON.stringify({ transcript_text: 'edited' }),
-      })
+      await apiClient.patch('/api/visits/123/', { transcript_text: 'edited' })
     } catch (err) {
       caught = err
     }
@@ -92,12 +152,30 @@ describe('apiFetch', () => {
     expect(apiErr.message).toBe('Signed visits cannot be edited.')
   })
 
+  it('parses ApiError payloads from Blob responses', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ code: 'NOT_FOUND', detail: 'Visit not found.' }, 404),
+    )
+
+    let caught: unknown
+    try {
+      await apiClient.get('/api/visits/missing/export/', { responseType: 'blob' })
+    } catch (err) {
+      caught = err
+    }
+
+    expect(caught).toBeInstanceOf(ApiError)
+    expect((caught as ApiError).status).toBe(404)
+    expect((caught as ApiError).code).toBe('NOT_FOUND')
+    expect((caught as ApiError).detail).toBe('Visit not found.')
+  })
+
   it('falls back to HTTP_ERROR when non-2xx response is not JSON', async () => {
     fetchMock.mockResolvedValueOnce(
       new Response('Bad Gateway', { status: 502, statusText: 'Bad Gateway' }),
     )
 
-    await expect(apiFetch('/api/consultations/process/')).rejects.toMatchObject({
+    await expect(apiClient.get('/api/consultations/process/')).rejects.toMatchObject({
       status: 502,
       code: 'HTTP_ERROR',
       detail: 'Bad Gateway',
@@ -107,10 +185,7 @@ describe('apiFetch', () => {
   it('sets JSON content-type when sending a JSON body', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ id: 'p-1' }, 201))
 
-    await apiFetch('/api/patients/', {
-      method: 'POST',
-      body: JSON.stringify({ full_name: 'Sita Gurung', age: 34, sex: 'female' }),
-    })
+    await apiClient.post('/api/patients/', { full_name: 'Sita Gurung', age: 34, sex: 'female' })
 
     const [, init] = fetchMock.mock.calls[0]
     const headers = new Headers(init?.headers)
@@ -124,10 +199,7 @@ describe('apiFetch', () => {
     const formData = new FormData()
     formData.append('audio', new Blob(['webm'], { type: 'audio/webm' }), 'clip.webm')
 
-    await apiFetch('/api/consultations/process/', {
-      method: 'POST',
-      body: formData,
-    })
+    await apiClient.post('/api/consultations/process/', formData)
 
     const [, init] = fetchMock.mock.calls[0]
     const headers = new Headers(init?.headers)

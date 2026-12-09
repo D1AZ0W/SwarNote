@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { apiFetch } from '@/lib/api'
+import { apiClient } from '@/lib/api'
 import type {
   ConsultationExtraction,
   DemoSample,
@@ -26,14 +26,14 @@ export const qk = {
 export function usePatients() {
   return useQuery({
     queryKey: qk.patients,
-    queryFn: () => apiFetch<Patient[]>('/api/patients/'),
+    queryFn: async () => (await apiClient.get<Patient[]>('/api/patients/')).data,
   })
 }
 
 export function usePatient(id: string | null | undefined) {
   return useQuery({
     queryKey: qk.patient(id ?? ''),
-    queryFn: () => apiFetch<PatientDetail>(`/api/patients/${id}/`),
+    queryFn: async () => (await apiClient.get<PatientDetail>(`/api/patients/${id}/`)).data,
     enabled: Boolean(id),
   })
 }
@@ -41,7 +41,7 @@ export function usePatient(id: string | null | undefined) {
 export function usePatientSummary(id: string | null | undefined) {
   return useQuery({
     queryKey: qk.summary(id ?? ''),
-    queryFn: () => apiFetch<PatientSummary>(`/api/patients/${id}/summary/`),
+    queryFn: async () => (await apiClient.get<PatientSummary>(`/api/patients/${id}/summary/`)).data,
     enabled: Boolean(id),
   })
 }
@@ -49,7 +49,7 @@ export function usePatientSummary(id: string | null | undefined) {
 export function useDemoSamples() {
   return useQuery({
     queryKey: qk.samples,
-    queryFn: () => apiFetch<DemoSample[]>('/api/demo/samples/'),
+    queryFn: async () => (await apiClient.get<DemoSample[]>('/api/demo/samples/')).data,
   })
 }
 
@@ -57,11 +57,8 @@ export function useCreatePatient() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (payload: PatientCreate) =>
-      apiFetch<Patient>('/api/patients/', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }),
+    mutationFn: async (payload: PatientCreate) =>
+      (await apiClient.post<Patient>('/api/patients/', payload)).data,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: qk.patients }),
   })
 }
@@ -70,11 +67,8 @@ export function useUpdatePatient(patientId: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (payload: PatientUpdate) =>
-      apiFetch<Patient>(`/api/patients/${patientId}/`, {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
-      }),
+    mutationFn: async (payload: PatientUpdate) =>
+      (await apiClient.patch<Patient>(`/api/patients/${patientId}/`, payload)).data,
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: qk.patients }),
@@ -87,10 +81,9 @@ export function useDeletePatient() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (patientId: string) =>
-      apiFetch<void>(`/api/patients/${patientId}/`, {
-        method: 'DELETE',
-      }),
+    mutationFn: async (patientId: string) => {
+      await apiClient.delete(`/api/patients/${patientId}/`)
+    },
     onSuccess: (_data, deletedPatientId) => {
       queryClient.removeQueries({ queryKey: qk.patient(deletedPatientId) })
       queryClient.removeQueries({ queryKey: qk.summary(deletedPatientId) })
@@ -101,20 +94,19 @@ export function useDeletePatient() {
 
 export function useProcessConsultation() {
   return useMutation({
-    mutationFn: (input: ProcessConsultationInput) => {
+    mutationFn: async (input: ProcessConsultationInput) => {
       if ('sampleId' in input) {
-        return apiFetch<ConsultationExtraction>('/api/consultations/process/', {
-          method: 'POST',
-          body: JSON.stringify({ sample_id: input.sampleId }),
-        })
+        return (
+          await apiClient.post<ConsultationExtraction>('/api/consultations/process/', {
+            sample_id: input.sampleId,
+          })
+        ).data
       }
 
       const formData = new FormData()
       formData.append('audio', input.audio, input.filename)
-      return apiFetch<ConsultationExtraction>('/api/consultations/process/', {
-        method: 'POST',
-        body: formData,
-      })
+      return (await apiClient.post<ConsultationExtraction>('/api/consultations/process/', formData))
+        .data
     },
   })
 }
@@ -134,11 +126,8 @@ export function useCreateVisit(patientId: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (payload: VisitCreate) =>
-      apiFetch<Visit>(`/api/patients/${patientId}/visits/`, {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }),
+    mutationFn: async (payload: VisitCreate) =>
+      (await apiClient.post<Visit>(`/api/patients/${patientId}/visits/`, payload)).data,
     onSuccess: () => invalidatePatientQueries(queryClient, patientId),
   })
 }
@@ -147,11 +136,8 @@ export function useUpdateVisit(visitId: string, patientId: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (payload: VisitUpdate) =>
-      apiFetch<Visit>(`/api/visits/${visitId}/`, {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
-      }),
+    mutationFn: async (payload: VisitUpdate) =>
+      (await apiClient.patch<Visit>(`/api/visits/${visitId}/`, payload)).data,
     onSuccess: () => invalidatePatientQueries(queryClient, patientId),
   })
 }
@@ -160,11 +146,8 @@ export function useSignVisit(visitId: string, patientId: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (payload: SignVisitRequest) =>
-      apiFetch<Visit>(`/api/visits/${visitId}/sign/`, {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }),
+    mutationFn: async (payload: SignVisitRequest) =>
+      (await apiClient.post<Visit>(`/api/visits/${visitId}/sign/`, payload)).data,
     onSuccess: () => invalidatePatientQueries(queryClient, patientId),
   })
 }
@@ -173,11 +156,7 @@ export function useReopenVisit(visitId: string, patientId: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: () =>
-      apiFetch<Visit>(`/api/visits/${visitId}/reopen/`, {
-        method: 'POST',
-        body: JSON.stringify({}),
-      }),
+    mutationFn: async () => (await apiClient.post<Visit>(`/api/visits/${visitId}/reopen/`, {})).data,
     onSuccess: () => invalidatePatientQueries(queryClient, patientId),
   })
 }
@@ -186,10 +165,9 @@ export function useDeleteVisit(patientId: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (visitId: string) =>
-      apiFetch<void>(`/api/visits/${visitId}/`, {
-        method: 'DELETE',
-      }),
+    mutationFn: async (visitId: string) => {
+      await apiClient.delete(`/api/visits/${visitId}/`)
+    },
     onSuccess: () => invalidatePatientQueries(queryClient, patientId),
   })
 }

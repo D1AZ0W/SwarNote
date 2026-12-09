@@ -1,3 +1,5 @@
+import axios, { AxiosHeaders, type RawAxiosRequestHeaders } from 'axios'
+
 import { getCurrentRole } from '@/lib/role'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
@@ -27,48 +29,96 @@ function isErrorPayload(value: unknown): value is { code: string; detail: string
   )
 }
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const headers = new Headers(init?.headers)
+async function parseErrorPayload(data: unknown): Promise<{ code: string; detail: string } | null> {
+  if (isErrorPayload(data)) return data
 
+  let text: string | null = null
+  if (typeof Blob !== 'undefined' && data instanceof Blob) {
+    try {
+      text = await data.text()
+    } catch {
+      return null
+    }
+  } else if (typeof data === 'string') {
+    text = data
+  }
+
+  if (!text) return null
+  try {
+    const parsed: unknown = JSON.parse(text)
+    return isErrorPayload(parsed) ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+export const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    Accept: 'application/json',
+  },
+})
+
+apiClient.interceptors.request.use((config) => {
+  const headers = AxiosHeaders.from(config.headers)
   if (!headers.has('X-SwarNote-Role')) {
     headers.set('X-SwarNote-Role', getCurrentRole())
   }
 
-  const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData
-
-  if (!headers.has('Accept')) {
-    headers.set('Accept', 'application/json')
-  }
-
-  if (!isFormData && init?.body !== undefined && !headers.has('Content-Type')) {
+  const isFormData = typeof FormData !== 'undefined' && config.data instanceof FormData
+  if (isFormData) {
+    headers.setContentType(false)
+  } else if (config.data !== undefined && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers,
-  })
+  config.headers = headers
+  return config
+})
 
-  if (!response.ok) {
-    let code = 'HTTP_ERROR'
-    let detail = response.statusText || 'Request failed.'
-
-    try {
-      const payload: unknown = await response.json()
-      if (isErrorPayload(payload)) {
-        code = payload.code
-        detail = payload.detail
-      }
-    } catch {
-      // Non-JSON error body; keep status fallback.
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error: unknown) => {
+    if (error instanceof ApiError) {
+      return Promise.reject(error)
     }
 
-    throw new ApiError(response.status, code, detail)
-  }
+    if (axios.isAxiosError(error)) {
+      const status = error.response?.status ?? 0
+      const statusText = error.response?.statusText ?? ''
+      const payload = await parseErrorPayload(error.response?.data)
+      if (payload) {
+        return Promise.reject(new ApiError(status, payload.code, payload.detail))
+      }
+      return Promise.reject(
+        new ApiError(status, 'HTTP_ERROR', statusText || error.message || 'Request failed.'),
+      )
+    }
+
+    return Promise.reject(error)
+  },
+)
+
+function toRequestHeaders(headersInit: HeadersInit | undefined): RawAxiosRequestHeaders | undefined {
+  if (!headersInit) return undefined
+  const out: RawAxiosRequestHeaders = {}
+  new Headers(headersInit).forEach((value, key) => {
+    out[key] = value
+  })
+  return out
+}
+
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await apiClient.request<T>({
+    url: path,
+    method: init?.method ?? 'GET',
+    headers: toRequestHeaders(init?.headers),
+    data: init?.body,
+  })
 
   if (response.status === 204) {
     return undefined as T
   }
 
-  return (await response.json()) as T
+  return response.data
 }
