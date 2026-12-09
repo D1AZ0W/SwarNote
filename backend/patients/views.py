@@ -22,7 +22,16 @@ from patients.serializers import (
     VisitUpdateSerializer,
     VitalSerializer,
 )
-from patients.services import create_visit, get_summary, sign_visit, update_visit
+from patients.services import (
+    create_visit,
+    delete_patient,
+    delete_visit,
+    get_summary,
+    reopen_visit,
+    sign_visit,
+    update_patient,
+    update_visit,
+)
 
 
 def _pydantic_error_to_drf(exc: PydanticValidationError) -> ValidationError:
@@ -63,6 +72,19 @@ class PatientDetailView(APIView):
         )
         patient = get_object_or_404(queryset, pk=patient_id)
         return Response(PatientDetailSerializer(patient).data)
+
+    def patch(self, request, patient_id: UUID) -> Response:
+        patient = get_object_or_404(Patient, pk=patient_id)
+        serializer = PatientSerializer(patient, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        updated = update_patient(patient, serializer.validated_data)
+        return Response(PatientSerializer(updated).data)
+
+    def delete(self, request, patient_id: UUID) -> Response:
+        patient = get_object_or_404(Patient, pk=patient_id)
+        role = get_role(request)
+        delete_patient(patient, role)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class PatientSummaryView(APIView):
@@ -107,6 +129,12 @@ class VisitDetailView(APIView):
         updated = update_visit(visit, serializer.validated_data, role)
         return Response(VisitSerializer(updated).data)
 
+    def delete(self, request, visit_id: UUID) -> Response:
+        visit = get_object_or_404(Visit, pk=visit_id)
+        role = get_role(request)
+        delete_visit(visit, role)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
 
 class VisitSignView(APIView):
     permission_classes = [IsDoctor]
@@ -122,6 +150,16 @@ class VisitSignView(APIView):
             acknowledge_warnings=serializer.validated_data["acknowledge_warnings"],
         )
         return Response(VisitSerializer(signed).data)
+
+
+class VisitReopenView(APIView):
+    permission_classes = [IsDoctor]
+
+    def post(self, request, visit_id: UUID) -> Response:
+        visit = get_object_or_404(Visit, pk=visit_id)
+        role = get_role(request)
+        reopened = reopen_visit(visit, role)
+        return Response(VisitSerializer(reopened).data)
 
 
 class VisitExportView(APIView):

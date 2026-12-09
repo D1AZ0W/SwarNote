@@ -10,8 +10,8 @@ from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from consultations.samples import load_fixture
-from patients.models import Patient, Visit
-from patients.services import sign_visit, update_visit
+from patients.models import Medication, Patient, SoapNote, Visit, Vital
+from patients.services import reopen_visit, sign_visit, update_visit
 
 
 def _patch_summarize_history(monkeypatch, mock_fn):
@@ -611,3 +611,211 @@ def test_visit_lock_queries_avoid_outer_join():
     ]
     assert sign_visit_selects
     assert "LEFT OUTER JOIN" not in sign_visit_selects[0]
+
+    with CaptureQueriesContext(connection) as reopen_queries:
+        reopen_visit(visit, role="doctor")
+
+    reopen_visit_selects = [
+        q["sql"] for q in reopen_queries if "SELECT" in q["sql"] and 'FROM "visits"' in q["sql"]
+    ]
+    assert reopen_visit_selects
+    assert "LEFT OUTER JOIN" not in reopen_visit_selects[0]
+
+
+@pytest.mark.django_db
+def test_patch_patient_doctor_and_nurse():
+    client = APIClient()
+    patient = Patient.objects.create(
+        full_name="Sita Gurung",
+        age=34,
+        sex="female",
+        phone="9800000001",
+    )
+
+    doc_resp = client.patch(
+        f"/api/patients/{patient.id}/",
+        {"full_name": "Sita Gurung Lama", "age": 35},
+        format="json",
+    )
+    assert doc_resp.status_code == 200
+    assert doc_resp.json()["full_name"] == "Sita Gurung Lama"
+    assert doc_resp.json()["age"] == 35
+    assert doc_resp.json()["sex"] == "female"
+    assert doc_resp.json()["phone"] == "9800000001"
+
+    nurse_resp = client.patch(
+        f"/api/patients/{patient.id}/",
+        {"phone": "9841999999", "sex": "other"},
+        format="json",
+        headers={"X-SwarNote-Role": "nurse"},
+    )
+    assert nurse_resp.status_code == 200
+    assert nurse_resp.json()["phone"] == "9841999999"
+    assert nurse_resp.json()["sex"] == "other"
+
+    bad_resp = client.patch(
+        f"/api/patients/{patient.id}/",
+        {"full_name": "   "},
+        format="json",
+    )
+    assert bad_resp.status_code == 400
+    assert bad_resp.json()["code"] == "VALIDATION_ERROR"
+
+
+@pytest.mark.django_db
+def test_delete_patient_doctor_204_cascades_and_nurse_403():
+    client = APIClient()
+    patient = Patient.objects.create(full_name="Ram Bahadur Thapa", age=58, sex="male")
+    visit_resp = client.post(
+        f"/api/patients/{patient.id}/visits/",
+        load_fixture("gastritis-followup"),
+        format="json",
+    )
+    assert visit_resp.status_code == 201
+    visit_id = visit_resp.json()["id"]
+
+    nurse_resp = client.delete(
+        f"/api/patients/{patient.id}/",
+        headers={"X-SwarNote-Role": "nurse"},
+    )
+    assert nurse_resp.status_code == 403
+    assert nurse_resp.json()["code"] == "ROLE_PERMISSION_DENIED"
+    assert Patient.objects.filter(pk=patient.id).exists()
+
+    doc_resp = client.delete(f"/api/patients/{patient.id}/")
+    assert doc_resp.status_code == 204
+    assert not Patient.objects.filter(pk=patient.id).exists()
+    assert not Visit.objects.filter(pk=visit_id).exists()
+    assert not SoapNote.objects.filter(visit_id=visit_id).exists()
+    assert not Vital.objects.filter(visit_id=visit_id).exists()
+    assert not Medication.objects.filter(visit_id=visit_id).exists()
+
+
+@pytest.mark.django_db
+def test_reopen_signed_visit_flow_and_permissions():
+    client = APIClient()
+    patient = Patient.objects.create(full_name="Sita Gurung", age=34, sex="female")
+    create_resp = client.post(
+        f"/api/patients/{patient.id}/visits/",
+        load_fixture("gastritis-followup"),
+        format="json",
+    )
+    visit_id = create_resp.json()["id"]
+
+    # Reopening an already-draft visit returns 409 VISIT_NOT_SIGNED.
+    draft_reopen = client.post(f"/api/visits/{visit_id}/reopen/", {}, format="json")
+    assert draft_reopen.status_code == 409
+    assert draft_reopen.json()["code"] == "VISIT_NOT_SIGNED"
+
+    sign_resp = client.post(f"/api/visits/{visit_id}/sign/", {}, format="json")
+    assert sign_resp.status_code == 200
+    assert sign_resp.json()["status"] == "signed"
+
+    # Nurse cannot reopen a signed visit.
+    nurse_reopen = client.post(
+        f"/api/visits/{visit_id}/reopen/",
+        {},
+        format="json",
+        headers={"X-SwarNote-Role": "nurse"},
+    )
+    assert nurse_reopen.status_code == 403
+    assert nurse_reopen.json()["code"] == "ROLE_PERMISSION_DENIED"
+
+    # Doctor reopens -> status returns to draft and signature fields clear.
+    doc_reopen = client.post(f"/api/visits/{visit_id}/reopen/", {}, format="json")
+    assert doc_reopen.status_code == 200
+    reopened = doc_reopen.json()
+    assert reopened["status"] == "draft"
+    assert reopened["signed_by_role"] is None
+    assert reopened["signed_at"] is None
+
+    # Unlocked for PATCH and re-signing.
+    patch_resp = client.patch(
+        f"/api/visits/{visit_id}/",
+        {"soap_note": {"plan": "Updated after reopening signed visit."}},
+        format="json",
+    )
+    assert patch_resp.status_code == 200
+    assert patch_resp.json()["soap_note"]["plan"] == "Updated after reopening signed visit."
+
+    resign_resp = client.post(f"/api/visits/{visit_id}/sign/", {}, format="json")
+    assert resign_resp.status_code == 200
+    assert resign_resp.json()["status"] == "signed"
+    assert resign_resp.json()["signed_by_role"] == "doctor"
+    assert resign_resp.json()["signed_at"] is not None
+
+
+@pytest.mark.django_db
+def test_delete_visit_roles_and_summary_cache_invalidation(monkeypatch):
+    mock_summarize = MagicMock(
+        side_effect=[
+            ["Two-visit summary 1", "Two-visit summary 2", "Two-visit summary 3"],
+            ["One-visit summary 1", "One-visit summary 2", "One-visit summary 3"],
+        ]
+    )
+    _patch_summarize_history(monkeypatch, mock_summarize)
+
+    client = APIClient()
+    patient = Patient.objects.create(full_name="Kamala Adhikari", age=46, sex="female")
+
+    draft_resp = client.post(
+        f"/api/patients/{patient.id}/visits/",
+        load_fixture("acute-febrile"),
+        format="json",
+    )
+    draft_id = draft_resp.json()["id"]
+
+    signed_resp = client.post(
+        f"/api/patients/{patient.id}/visits/",
+        load_fixture("gastritis-followup"),
+        format="json",
+    )
+    signed_id = signed_resp.json()["id"]
+    assert client.post(f"/api/visits/{signed_id}/sign/", {}, format="json").status_code == 200
+
+    # Nurse can delete a draft visit, but cannot delete a signed visit.
+    nurse_signed_del = client.delete(
+        f"/api/visits/{signed_id}/",
+        headers={"X-SwarNote-Role": "nurse"},
+    )
+    assert nurse_signed_del.status_code == 403
+    assert nurse_signed_del.json()["code"] == "ROLE_PERMISSION_DENIED"
+    assert Visit.objects.filter(pk=signed_id).exists()
+
+    # Warm summary cache with 2 visits.
+    first_summary = client.get(f"/api/patients/{patient.id}/summary/")
+    assert first_summary.status_code == 200
+    assert first_summary.json()["visit_count"] == 2
+    assert first_summary.json()["cached"] is False
+    assert client.get(f"/api/patients/{patient.id}/summary/").json()["cached"] is True
+
+    # Nurse deletes the draft visit -> summary cache MUST be invalidated.
+    nurse_draft_del = client.delete(
+        f"/api/visits/{draft_id}/",
+        headers={"X-SwarNote-Role": "nurse"},
+    )
+    assert nurse_draft_del.status_code == 204
+    assert not Visit.objects.filter(pk=draft_id).exists()
+
+    after_first_del = client.get(f"/api/patients/{patient.id}/summary/")
+    assert after_first_del.status_code == 200
+    assert after_first_del.json() == {
+        "patient_id": str(patient.id),
+        "bullets": ["One-visit summary 1", "One-visit summary 2", "One-visit summary 3"],
+        "visit_count": 1,
+        "cached": False,
+    }
+
+    # Doctor deletes the signed visit -> summary returns empty cleanly.
+    doc_signed_del = client.delete(f"/api/visits/{signed_id}/")
+    assert doc_signed_del.status_code == 204
+    assert not Visit.objects.filter(pk=signed_id).exists()
+
+    empty_summary = client.get(f"/api/patients/{patient.id}/summary/")
+    assert empty_summary.status_code == 200
+    assert empty_summary.json() == {
+        "patient_id": str(patient.id),
+        "bullets": [],
+        "visit_count": 0,
+        "cached": False,
+    }

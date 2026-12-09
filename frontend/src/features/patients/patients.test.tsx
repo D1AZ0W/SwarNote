@@ -490,4 +490,156 @@ describe('SwarNote patient shell and timeline', () => {
     expect(await screen.findByRole('heading', { name: 'No patients yet' })).toBeTruthy()
     expect(window.location.search).toBe('')
   })
+
+  it('edits patient details with inline review confirmation', async () => {
+    const user = userEvent.setup()
+    let currentPatient: Patient = { ...SITA_PATIENT }
+
+    fetchMock.mockImplementation(
+      defaultMockRoutes({
+        'GET /api/patients/': () => jsonResponse([currentPatient, RAM_PATIENT]),
+        'GET /api/patients/pat-sita/': () =>
+          jsonResponse({ ...currentPatient, visits: [SIGNED_VISIT, DRAFT_VISIT] }),
+        'PATCH /api/patients/pat-sita/': (init) => {
+          const patch = JSON.parse(String(init?.body)) as Partial<Patient>
+          currentPatient = {
+            ...currentPatient,
+            ...patch,
+          }
+          return jsonResponse(currentPatient)
+        },
+      }),
+    )
+
+    renderApp()
+    await screen.findByRole('heading', { name: 'Sita Gurung' })
+
+    await user.click(screen.getByRole('button', { name: 'Edit patient' }))
+    const dialog = await screen.findByRole('dialog')
+
+    const nameInput = within(dialog).getByLabelText('Full name')
+    await user.clear(nameInput)
+    await user.type(nameInput, 'Sita Gurung Lama')
+
+    const ageInput = within(dialog).getByLabelText('Age')
+    await user.clear(ageInput)
+    await user.type(ageInput, '35')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Review changes' }))
+
+    expect(await within(dialog).findByText('Confirm patient changes?')).toBeTruthy()
+    expect(within(dialog).getByText('Sita Gurung Lama')).toBeTruthy()
+    expect(within(dialog).getByText('35 yrs')).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Back' })).toBeTruthy()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm changes' }))
+
+    expect(await screen.findByRole('heading', { name: 'Sita Gurung Lama' })).toBeTruthy()
+    const patchCall = fetchMock.mock.calls.find(
+      ([url, init]) => url === '/api/patients/pat-sita/' && init?.method === 'PATCH',
+    )
+    expect(patchCall).toBeDefined()
+    expect(JSON.parse(String(patchCall?.[1]?.body))).toEqual({
+      full_name: 'Sita Gurung Lama',
+      age: 35,
+      sex: 'female',
+      phone: '9841000001',
+    })
+  })
+
+  it('deletes patient as doctor with confirmation and hides delete for nurse', async () => {
+    const user = userEvent.setup()
+    let storedPatients: Patient[] = [SITA_PATIENT, RAM_PATIENT]
+
+    fetchMock.mockImplementation(
+      defaultMockRoutes({
+        'GET /api/patients/': () => jsonResponse(storedPatients),
+        'DELETE /api/patients/pat-sita/': () => {
+          storedPatients = storedPatients.filter((p) => p.id !== 'pat-sita')
+          return new Response(null, { status: 204 })
+        },
+      }),
+    )
+
+    renderApp()
+    await screen.findByRole('heading', { name: 'Sita Gurung' })
+
+    // Nurse cannot delete patient or signed visits.
+    await user.click(screen.getByRole('radio', { name: 'Nurse role' }))
+    expect(screen.queryByRole('button', { name: 'Delete patient' })).toBeNull()
+
+    const timeline = screen.getByRole('region', { name: 'Visit timeline' })
+    const items = within(timeline).getAllByRole('listitem')
+    expect(within(items[0]).queryByRole('button', { name: 'Edit signed note' })).toBeNull()
+    expect(within(items[0]).queryByRole('button', { name: 'Delete visit' })).toBeNull()
+    expect(within(items[1]).getByRole('button', { name: 'Delete visit' })).toBeTruthy()
+
+    // Switch back to doctor to delete patient.
+    await user.click(screen.getByRole('radio', { name: 'Doctor role' }))
+    await user.click(screen.getByRole('button', { name: 'Delete patient' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Delete Sita Gurung?')).toBeTruthy()
+    expect(within(dialog).getByText(/2 visits/)).toBeTruthy()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Delete patient' }))
+
+    expect(await screen.findByRole('heading', { name: 'Ram Bahadur Thapa' })).toBeTruthy()
+    expect(window.location.search).toBe('?patient=pat-ram')
+  })
+
+  it('reopens signed visit and deletes visit from timeline with confirmation', async () => {
+    const user = userEvent.setup()
+    const reopenedVisit: Visit = {
+      ...SIGNED_VISIT,
+      status: 'draft',
+      signed_by_role: null,
+      signed_at: null,
+    }
+    let currentVisits: Visit[] = [SIGNED_VISIT, DRAFT_VISIT]
+
+    fetchMock.mockImplementation(
+      defaultMockRoutes({
+        'GET /api/patients/pat-sita/': () =>
+          jsonResponse({ ...SITA_PATIENT, visits: currentVisits, visit_count: currentVisits.length }),
+        'POST /api/visits/visit-signed-1/reopen/': () => {
+          currentVisits = [reopenedVisit, DRAFT_VISIT]
+          return jsonResponse(reopenedVisit)
+        },
+        'DELETE /api/visits/visit-draft-2/': () => {
+          currentVisits = currentVisits.filter((v) => v.id !== 'visit-draft-2')
+          return new Response(null, { status: 204 })
+        },
+      }),
+    )
+
+    renderApp()
+    const timeline = await screen.findByRole('region', { name: 'Visit timeline' })
+    const items = within(timeline).getAllByRole('listitem')
+
+    // Delete draft visit with confirmation.
+    await user.click(within(items[1]).getByRole('button', { name: 'Delete visit' }))
+    const deleteDialog = await screen.findByRole('dialog')
+    expect(within(deleteDialog).getByText('Delete draft visit?')).toBeTruthy()
+    await user.click(within(deleteDialog).getByRole('button', { name: 'Delete visit' }))
+
+    await waitFor(() => {
+      const updatedTimeline = screen.getByRole('region', { name: 'Visit timeline' })
+      expect(within(updatedTimeline).getAllByRole('listitem')).toHaveLength(1)
+    })
+
+    // Reopen signed visit with confirmation -> opens unlocked draft in workspace.
+    const remainingItems = within(screen.getByRole('region', { name: 'Visit timeline' })).getAllByRole(
+      'listitem',
+    )
+    await user.click(within(remainingItems[0]).getByRole('button', { name: 'Edit signed note' }))
+    const reopenDialog = await screen.findByRole('dialog')
+    expect(within(reopenDialog).getByText('Reopen signed note for editing?')).toBeTruthy()
+    await user.click(within(reopenDialog).getByRole('button', { name: 'Reopen note' }))
+
+    const workspace = await screen.findByRole('region', { name: 'Consultation workspace' })
+    expect(workspace.getAttribute('data-visit-id')).toBe('visit-signed-1')
+    expect(within(workspace).getByText('Draft')).toBeTruthy()
+    expect(within(workspace).getByRole('button', { name: /save draft/i })).toBeTruthy()
+  })
 })

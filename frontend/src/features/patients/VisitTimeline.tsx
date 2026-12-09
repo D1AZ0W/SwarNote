@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { AlertTriangle, Download, FilePenLine, FileText, Printer } from 'lucide-react'
+import { AlertTriangle, Download, FilePenLine, FileText, Printer, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { useDeleteVisit, useReopenVisit } from '@/api/queries'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
@@ -13,16 +15,68 @@ import {
   isMedicationFlagged,
 } from '@/features/patients/format'
 import { ApiError } from '@/lib/api'
+import { useRole } from '@/lib/role'
 import type { Visit } from '@/types/api'
 
 interface VisitTimelineProps {
   visits: Visit[]
   onOpenVisit: (visit: Visit) => void
+  onReopenAndOpenVisit?: (reopenedVisit: Visit) => void
+  onDeleteVisit?: (deletedVisitId: string) => void
   onPrintVisit: (visit: Visit) => void
 }
 
-export function VisitTimeline({ visits, onOpenVisit, onPrintVisit }: VisitTimelineProps) {
+export function VisitTimeline({
+  visits,
+  onOpenVisit,
+  onReopenAndOpenVisit,
+  onDeleteVisit,
+  onPrintVisit,
+}: VisitTimelineProps) {
+  const { role } = useRole()
   const [exportingVisitId, setExportingVisitId] = useState<string | null>(null)
+  const [reopenTarget, setReopenTarget] = useState<Visit | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Visit | null>(null)
+
+  const reopenVisit = useReopenVisit(reopenTarget?.id ?? '', reopenTarget?.patient ?? '')
+  const deleteVisit = useDeleteVisit(deleteTarget?.patient ?? visits[0]?.patient ?? '')
+
+  async function handleConfirmReopen() {
+    if (!reopenTarget) return
+    try {
+      const reopened = await reopenVisit.mutateAsync()
+      setReopenTarget(null)
+      toast.success('Signed note reopened as draft.')
+      onReopenAndOpenVisit?.(reopened)
+    } catch (err) {
+      if (err instanceof ApiError) {
+        toast.error(err.detail)
+      } else if (err instanceof Error) {
+        toast.error(err.message)
+      } else {
+        toast.error('Could not reopen signed note.')
+      }
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return
+    const deletedId = deleteTarget.id
+    try {
+      await deleteVisit.mutateAsync(deletedId)
+      setDeleteTarget(null)
+      toast.success('Visit deleted.')
+      onDeleteVisit?.(deletedId)
+    } catch (err) {
+      if (err instanceof ApiError) {
+        toast.error(err.detail)
+      } else if (err instanceof Error) {
+        toast.error(err.message)
+      } else {
+        toast.error('Could not delete visit.')
+      }
+    }
+  }
 
   async function handleExportJson(visit: Visit) {
     setExportingVisitId(visit.id)
@@ -203,16 +257,30 @@ export function VisitTimeline({ visits, onOpenVisit, onPrintVisit }: VisitTimeli
                         Open draft
                       </Button>
                     ) : (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="min-h-9"
-                        onClick={() => onOpenVisit(visit)}
-                      >
-                        <FileText data-icon="inline-start" aria-hidden="true" />
-                        View note
-                      </Button>
+                      <>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="min-h-9"
+                          onClick={() => onOpenVisit(visit)}
+                        >
+                          <FileText data-icon="inline-start" aria-hidden="true" />
+                          View note
+                        </Button>
+                        {role === 'doctor' ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="min-h-9"
+                            onClick={() => setReopenTarget(visit)}
+                          >
+                            <FilePenLine data-icon="inline-start" aria-hidden="true" />
+                            Edit signed note
+                          </Button>
+                        ) : null}
+                      </>
                     )}
 
                     <Button
@@ -239,6 +307,19 @@ export function VisitTimeline({ visits, onOpenVisit, onPrintVisit }: VisitTimeli
                       <Printer data-icon="inline-start" aria-hidden="true" />
                       Print visit
                     </Button>
+
+                    {role === 'doctor' || visit.status === 'draft' ? (
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        className="min-h-9"
+                        onClick={() => setDeleteTarget(visit)}
+                      >
+                        <Trash2 data-icon="inline-start" aria-hidden="true" />
+                        Delete visit
+                      </Button>
+                    ) : null}
                   </CardFooter>
                 </Card>
               </li>
@@ -246,6 +327,35 @@ export function VisitTimeline({ visits, onOpenVisit, onPrintVisit }: VisitTimeli
           })}
         </ol>
       )}
+
+      <ConfirmDialog
+        open={reopenTarget !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setReopenTarget(null)
+        }}
+        title="Reopen signed note for editing?"
+        description="This returns the signed note to draft status and clears its signature record so you can edit and re-sign it."
+        confirmLabel={reopenVisit.isPending ? 'Reopening...' : 'Reopen note'}
+        isPending={reopenVisit.isPending}
+        onConfirm={() => void handleConfirmReopen()}
+      />
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setDeleteTarget(null)
+        }}
+        title={deleteTarget?.status === 'signed' ? 'Delete signed visit?' : 'Delete draft visit?'}
+        description={
+          deleteTarget?.status === 'signed'
+            ? `This permanently deletes the signed clinical note from ${formatVisitDateTime(deleteTarget.created_at)}, including its SOAP note, vitals, and medications. This action cannot be undone.`
+            : `This permanently deletes the draft visit from ${deleteTarget ? formatVisitDateTime(deleteTarget.created_at) : ''}. This action cannot be undone.`
+        }
+        confirmLabel={deleteVisit.isPending ? 'Deleting...' : 'Delete visit'}
+        variant="destructive"
+        isPending={deleteVisit.isPending}
+        onConfirm={() => void handleConfirmDelete()}
+      />
     </section>
   )
 }

@@ -93,6 +93,8 @@ export interface PatientCreate {
   phone?: string
 }
 
+export type PatientUpdate = Partial<PatientCreate>
+
 export type VisitVital = Vital & { id: string }
 export type VisitMedication = Medication & { id: string }
 

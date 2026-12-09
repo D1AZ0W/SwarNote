@@ -28,14 +28,19 @@ SwarNote uses a lightweight demo role header (`X-SwarNote-Role`) so reviewers ca
 | :--- | :---: | :---: | :--- |
 | View patients, visits, timeline, AI summary | ✅ | ✅ | — |
 | Create patient (`POST /api/patients/`) | ✅ | ✅ | — |
+| Edit patient (`PATCH /api/patients/{id}/`) | ✅ | ✅ | — |
+| Delete patient (`DELETE /api/patients/{id}/`) | ✅ | ❌ | `403 Forbidden` (`ROLE_PERMISSION_DENIED`) |
 | Run AI extraction (`POST /api/consultations/process/`) | ✅ | ✅ | — |
 | Create `draft` visit (`POST /api/patients/{id}/visits/`) | ✅ | ✅ | — |
 | Edit `draft` visit transcript, SOAP fields, vitals | ✅ | ✅ | — |
+| Delete `draft` visit (`DELETE /api/visits/{id}/`) | ✅ | ✅ | — |
 | Edit `medications` on a visit (create or `PATCH`) | ✅ | ❌ ¹ | `403 Forbidden` (`ROLE_PERMISSION_DENIED`) |
 | Sign / finalize visit (`POST /api/visits/{id}/sign/`) | ✅ | ❌ | `403 Forbidden` (`ROLE_PERMISSION_DENIED`) |
+| Reopen `signed` visit (`POST /api/visits/{id}/reopen/`) | ✅ | ❌ | `403 Forbidden` (`ROLE_PERMISSION_DENIED`) |
+| Delete `signed` visit (`DELETE /api/visits/{id}/`) | ✅ | ❌ | `403 Forbidden` (`ROLE_PERMISSION_DENIED`) |
 | Mutate or re-sign an already `signed` visit | ❌ | ❌ | `409 Conflict` (`VISIT_ALREADY_SIGNED`) |
 
-> **Immutability Rule:** Once a visit transitions from `draft` to `signed`, it is locked. Any `PATCH` or `POST .../sign/` on a `signed` visit returns `409 Conflict` (`VISIT_ALREADY_SIGNED`).
+> **Immutability Rule:** Once a visit transitions from `draft` to `signed`, it is locked. Any direct `PATCH` or `POST .../sign/` on a `signed` visit returns `409 Conflict` (`VISIT_ALREADY_SIGNED`). A `doctor` may explicitly reopen a `signed` visit via `POST /api/visits/{id}/reopen/`, returning it to `draft` and clearing `signed_by_role` and `signed_at`.
 
 > ¹ **Nurse drafts:** a nurse may save AI-extracted medications unchanged when creating a draft (`POST /api/patients/{id}/visits/`); any medication with `verified_by_clinician: true` in a nurse's create returns `403`. Any nurse `PATCH` that includes a `medications` key returns `403`. (Demo header auth cannot prove the list is unedited; this is a UI-level guard backed by the server check above.)
 
@@ -302,12 +307,16 @@ All `4xx` / `5xx` API responses use a consistent JSON shape:
 | `GET /api/patients/` | List patients (demo + newly created) | `200` ordered by `-updated_at` |
 | `POST /api/patients/` | Create patient | `201` validated patient object |
 | `GET /api/patients/{id}/` | Patient details + chronological visits | `200` with nested `soap_note`, `vitals`, `medications`; `404` if missing |
+| `PATCH /api/patients/{id}/` | Update patient demographics | `doctor` & `nurse` allowed (`200` validated patient object; `404` if missing) |
+| `DELETE /api/patients/{id}/` | Delete patient and cascade visits | `doctor` only (`403` `ROLE_PERMISSION_DENIED` for `nurse`); returns `204` |
 | `GET /api/patients/{id}/summary/` | 3-bullet AI history summary | `200 {"patient_id": "...", "bullets": [...], "visit_count": N, "cached": true|false}`; returns empty `bullets: []` cleanly when `visit_count == 0` |
 | `POST /api/consultations/process/` | Stateless audio → transcript + SOAP JSON | Accepts `multipart/form-data` (`audio` file ≤ 10 MB) **or** `sample_id`. Allowed MIME types: `audio/webm`, `audio/wav`, `audio/x-wav`, `audio/mpeg`, `audio/mp4`, `audio/ogg`. IP rate-limited (`10/min`, `60/day`). Returns `200` matching Section 5 schema. |
 | `POST /api/patients/{id}/visits/` | Save processed or manual consultation as `draft` | Body is the Section 5 payload (`meta` optional). Nurse: medications accepted only as extracted (any `verified_by_clinician: true` → `403`). Returns `201`. |
 | `GET /api/visits/{id}/` | Retrieve single visit | `200` full visit payload |
 | `PATCH /api/visits/{id}/` | Update `draft` visit (SOAP, vitals, medications) | `409` if `signed`; `403` if a `nurse` body contains a `medications` key; re-computes `needs_verification` & `warnings`. Returns `200`. |
+| `DELETE /api/visits/{id}/` | Delete a visit | `draft`: `doctor` or `nurse`; `signed`: `doctor` only (`403` `ROLE_PERMISSION_DENIED` for `nurse`); invalidates patient summary cache; returns `204`. |
 | `POST /api/visits/{id}/sign/` | Finalize visit (`status = "signed"`) | `doctor` only (`403` for `nurse`); `409` if already `signed`. Body: `{"acknowledge_warnings": false}`. If any medication has `needs_verification == true` and `verified_by_clinician == false` without `acknowledge_warnings: true`, returns `400` (`UNVERIFIED_MEDICATIONS`). |
+| `POST /api/visits/{id}/reopen/` | Reopen `signed` visit as `draft` | `doctor` only (`403` `ROLE_PERMISSION_DENIED` for `nurse`); `409` `VISIT_NOT_SIGNED` if already `draft`; transitions `signed` → `draft` and clears `signed_by_role`/`signed_at`. Returns `200`. |
 | `GET /api/visits/{id}/export/?format=json` | Download structured visit export | `200` JSON attachment with patient metadata, transcript, SOAP, vitals, medications, and signature status. |
 
 ---
@@ -323,8 +332,9 @@ All `4xx` / `5xx` API responses use a consistent JSON shape:
 | Upstream AI provider timeout (> 25s) | Abort cleanly without hanging worker | `504` `AI_PROVIDER_TIMEOUT` |
 | IP exceeds `10/min` or `60/day` on `/consultations/process/` | DRF throttle blocks abuse on public demo | `429` `RATE_LIMIT_EXCEEDED` |
 | Medication missing `dose`, `frequency`, or `duration` | Server forces `needs_verification: true` + `MISSING_DOSAGE` warning | `200` (flagged in payload) |
-| Nurse attempts medication edit or `/sign/` | DRF permission class denies request | `403` `ROLE_PERMISSION_DENIED` |
+| Nurse attempts medication edit, `/sign/`, `/reopen/`, or patient/signed-visit delete | DRF permission class or service denies request | `403` `ROLE_PERMISSION_DENIED` |
 | Any `PATCH` or `/sign/` on a `signed` visit | Service check blocks mutation | `409` `VISIT_ALREADY_SIGNED` |
+| `POST .../reopen/` on a `draft` visit | Service check requires `signed` status | `409` `VISIT_NOT_SIGNED` |
 | Browser mic permission denied / missing device | Frontend catches `NotAllowedError` / `NotFoundError`, shows inline message + sample clip buttons | Client-side UI state |
 
 ---

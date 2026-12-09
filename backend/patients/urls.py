@@ -7,6 +7,7 @@ from patients.views import (
     PatientVisitCreateView,
     VisitDetailView,
     VisitExportView,
+    VisitReopenView,
     VisitSignView,
 )
 
@@ -25,5 +26,6 @@ urlpatterns = [
     ),
     path("visits/<uuid:visit_id>/", VisitDetailView.as_view(), name="visit-detail"),
     path("visits/<uuid:visit_id>/sign/", VisitSignView.as_view(), name="visit-sign"),
+    path("visits/<uuid:visit_id>/reopen/", VisitReopenView.as_view(), name="visit-reopen"),
     path("visits/<uuid:visit_id>/export/", VisitExportView.as_view(), name="visit-export"),
 ]

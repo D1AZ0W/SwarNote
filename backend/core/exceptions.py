@@ -40,6 +40,12 @@ class VisitAlreadySigned(ApiError):
     default_detail = "Signed visits cannot be modified."
 
 
+class VisitNotSigned(ApiError):
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "VISIT_NOT_SIGNED"
+    default_detail = "Only signed visits can be reopened for editing."
+
+
 class UnverifiedMedications(ApiError):
     status_code = status.HTTP_400_BAD_REQUEST
     default_code = "UNVERIFIED_MEDICATIONS"

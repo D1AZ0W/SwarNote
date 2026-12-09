@@ -67,6 +67,14 @@ export function App() {
     writePatientIdToUrl(patient.id)
   }
 
+  function handlePatientDeleted(deletedId: string) {
+    const remaining = patients.filter((item) => item.id !== deletedId)
+    queryClient.setQueryData<Patient[]>(qk.patients, remaining)
+    const nextId = remaining[0]?.id ?? null
+    setSelectedPatientId(nextId)
+    writePatientIdToUrl(nextId)
+  }
+
   const patientsErrorDetail =
     patientsQuery.error instanceof ApiError
       ? patientsQuery.error.detail
@@ -139,7 +147,11 @@ export function App() {
                 </AlertDescription>
               </Alert>
             ) : effectivePatientId ? (
-              <PatientView key={effectivePatientId} patientId={effectivePatientId} />
+              <PatientView
+                key={effectivePatientId}
+                patientId={effectivePatientId}
+                onPatientDeleted={handlePatientDeleted}
+              />
             ) : (
               <section
                 aria-label="No patients"

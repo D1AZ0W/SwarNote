@@ -607,4 +607,126 @@ describe('ConsultationWorkspace', () => {
     const doseInput = within(paracetamolCard).getByLabelText('Dose') as HTMLInputElement
     expect(doseInput.readOnly).toBe(true)
   })
+
+  it('reopens signed visit inside workspace for doctor after confirmation and hides for nurse', async () => {
+    const user = userEvent.setup()
+    const signedVisit = makeVisit({
+      status: 'signed',
+      signed_by_role: 'doctor',
+      signed_at: '2026-12-08T12:30:00Z',
+    })
+    const reopenedVisit = makeVisit({
+      status: 'draft',
+      signed_by_role: null,
+      signed_at: null,
+    })
+
+    // Nurse does not see Reopen to edit or Delete visit on signed visit.
+    const { unmount } = renderWorkspace({ role: 'nurse', visit: signedVisit })
+    expect(screen.queryByRole('button', { name: /reopen to edit/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /delete visit/i })).toBeNull()
+    unmount()
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(reopenedVisit))
+    renderWorkspace({ role: 'doctor', visit: signedVisit })
+
+    await user.click(screen.getByRole('button', { name: /reopen to edit/i }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Reopen signed note for editing?')).toBeTruthy()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Reopen note' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /save draft/i })).toBeTruthy()
+    })
+    expect((screen.getByLabelText('Subjective') as HTMLTextAreaElement).readOnly).toBe(false)
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/visits/visit-1/reopen/',
+      expect.objectContaining({ method: 'POST' }),
+    )
+  })
+
+  it('deletes visit from workspace with confirmation', async () => {
+    const user = userEvent.setup()
+    const onVisitDeleted = vi.fn()
+    const onClose = vi.fn()
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+    setCurrentRole('doctor')
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RoleProvider>
+          <ConsultationWorkspace
+            patientId="patient-1"
+            visit={makeVisit()}
+            onClose={onClose}
+            onVisitDeleted={onVisitDeleted}
+          />
+          <Toaster />
+        </RoleProvider>
+      </QueryClientProvider>,
+    )
+
+    await user.click(screen.getByRole('button', { name: /delete visit/i }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Delete draft visit?')).toBeTruthy()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Delete visit' }))
+
+    await waitFor(() => {
+      expect(onVisitDeleted).toHaveBeenCalledTimes(1)
+    })
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/visits/visit-1/',
+      expect.objectContaining({ method: 'DELETE' }),
+    )
+  })
+
+  it('removes medication and vital items with confirmation before saving draft', async () => {
+    const user = userEvent.setup()
+    const scrollIntoViewMock = vi.fn()
+    HTMLElement.prototype.scrollIntoView = scrollIntoViewMock
+
+    const visit = makeVisit()
+    const savedVisit = makeVisit({
+      vitals: [visit.vitals[0]],
+      medications: [visit.medications[0]],
+      warnings: [],
+    })
+    fetchMock.mockResolvedValueOnce(jsonResponse(savedVisit))
+
+    renderWorkspace({ role: 'doctor', visit })
+
+    // Remove BP vital with confirmation.
+    await user.click(screen.getByRole('button', { name: 'Remove BP' }))
+    const vitalDialog = await screen.findByRole('dialog')
+    expect(within(vitalDialog).getByText('Remove BP?')).toBeTruthy()
+    await user.click(within(vitalDialog).getByRole('button', { name: 'Remove vital' }))
+    expect(screen.queryByRole('article', { name: 'BP' })).toBeNull()
+
+    // Remove Paracetamol medication with confirmation (and stopPropagation prevents highlight).
+    await user.click(screen.getByRole('button', { name: 'Remove Paracetamol' }))
+    const medDialog = await screen.findByRole('dialog')
+    expect(within(medDialog).getByText('Remove Paracetamol?')).toBeTruthy()
+    await user.click(within(medDialog).getByRole('button', { name: 'Remove medication' }))
+    expect(screen.queryByRole('article', { name: 'Paracetamol' })).toBeNull()
+    expect(scrollIntoViewMock).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: /save draft/i }))
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+    const [, patchInit] = fetchMock.mock.calls[0]
+    const body = JSON.parse(String(patchInit?.body)) as {
+      vitals: Array<{ label: string }>
+      medications: Array<{ name: string }>
+    }
+    expect(body.vitals.map((v) => v.label)).toEqual(['Temperature'])
+    expect(body.medications.map((m) => m.name)).toEqual(['Azithromycin'])
+  })
 })
