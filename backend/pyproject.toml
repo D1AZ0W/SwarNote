@@ -12,6 +12,7 @@ dependencies = [
     "django-cors-headers>=4.4",
     "google-genai>=1.0",
     "python-dotenv>=1.0",
+    "gunicorn>=27.0.1",
 ]
 
 [project.optional-dependencies]
