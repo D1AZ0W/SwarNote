@@ -8,8 +8,8 @@ SwarNote transcribes mixed Nepali–English consultations, validates structured 
 
 ## Live Demo
 
-- **Frontend:** _(deployment pending — see deployment milestone)_
-- **Backend API:** _(deployment pending)_
+- **Frontend:** _https://swar-note.vercel.app/_
+- **Backend API:** _using render_
 
 ## Architecture
 
